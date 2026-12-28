@@ -160,3 +160,11 @@ add visible indices to `direct` or the optional `reflected` list, then call
 `finish()` even for an empty selection. Pass the eye position to `add` for
 distance selection or force full or reduced detail. The two thresholds
 prevent flicker. Use `withShadowMap` only for synchronous rendering work.
+
+## Vite builds
+
+Install TypeScript as a development dependency and add `shaders` from
+`mallware-etc/build` to the Vite plugins list. It compacts GLSL templates
+in TypeScript under `src/` during builds. Use `/* glsl */` before partial
+templates without a main function. The plugin preserves interpolations
+and directive line breaks. The runtime entry points do not load TypeScript.

@@ -66,7 +66,7 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     readFileSync(join(installed, 'CHANGELOG.md'), 'utf8'),
     readFileSync('CHANGELOG.md', 'utf8')
   )
-  for (const peer of ['three', '@types/three', 'svelte']) {
+  for (const peer of ['three', '@types/three', 'svelte', 'typescript']) {
     assert.ok(manifest.peerDependencies[peer])
     assert.equal(manifest.peerDependenciesMeta[peer].optional, true)
     assert.equal(manifest.dependencies?.[peer], undefined)
@@ -89,10 +89,12 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
 
   // Supply just the locked peers. No registry or sibling project is needed.
   mkdirSync(join(cwd, 'node_modules/@types'))
-  for (const name of ['three', '@types/three', 'svelte'])
+  for (const name of ['three', '@types/three', 'svelte', 'typescript'])
     symlinkSync(resolve('node_modules', name), join(cwd, 'node_modules', name), 'junction')
   run(`
     import assert from 'node:assert/strict'
+    import { shaders } from 'mallware-etc/build'
+    assert.equal(await shaders.transform('const s = \`void main() {// test\\n}\`','/src/widget.ts'),'const s = \`void main() {\\n}\`')
     import { PerspectiveCamera, Frustum } from 'three'
     import { firstViewSteps, prepareMeshes, stagedView, prepareFirstView, meshUploads, areaPreparation, textureAssets, GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
     import { GraphicsStartupError as StartupError } from 'mallware-etc/three/graphics-error'
