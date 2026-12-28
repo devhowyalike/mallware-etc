@@ -27,14 +27,14 @@ Mallware Etc. grew out of this reconstruction of Neshaminy Mall in Bensalem, Pen
 
 GET BUSY is the starter walkthrough included with Mallware Etc. Two rooms, a doorway and three steps show how to connect a floor plan to a 3D scene. The rooms use simple boxes so you can see how the geometry and walking rules fit together.
 
-Use npm and the Node.js version in the [verification workflow](.github/workflows/release.yml). From the repository root, run
+Use npm and the Node.js version in the [verification workflow](https://github.com/devhowyalike/mallware-etc/blob/main/.github/workflows/release.yml). From the repository root, run
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. Walk from the atrium into the gallery with **W** or **↑**. Drag to look around. Press **1** or **2** to jump between rooms. The [starter guide](docs/starter.md) shows how to change the stairs and add another room.
+Open the local address printed by Vite. Walk from the atrium into the gallery with **W** or **↑**. Drag to look around. Press **1** or **2** to jump between rooms. The [starter guide](https://github.com/devhowyalike/mallware-etc/blob/main/docs/starter.md) shows how to change the stairs and add another room.
 
 ## Use the package in another project
 
@@ -49,10 +49,10 @@ Install the peers for the entry points you use. The scene and the framework shar
 
 | Import | Purpose | Peer |
 | --- | --- | --- |
-| `mallware-etc/core` | [Places and travel](docs/framework.md), [space and movement](docs/spatial-registry.md), downloads and [input](docs/input.md) | None |
-| `mallware-etc/three` | [Three.js walkthroughs](docs/three.md), cameras, visibility and rendering helpers | `three` and, for TypeScript, `@types/three` |
+| `mallware-etc/core` | [Places and travel](https://github.com/devhowyalike/mallware-etc/blob/main/docs/framework.md), [space and movement](https://github.com/devhowyalike/mallware-etc/blob/main/docs/spatial-registry.md), downloads and [input](https://github.com/devhowyalike/mallware-etc/blob/main/docs/input.md) | None |
+| `mallware-etc/three` | [Three.js walkthroughs](https://github.com/devhowyalike/mallware-etc/blob/main/docs/three.md), cameras, visibility and rendering helpers | `three` and, for TypeScript, `@types/three` |
 | `mallware-etc/three/graphics-error` | Catch a graphics startup failure before the renderer downloads | None |
-| `mallware-etc/svelte` | [Controls](docs/controls.md) for floor plans, destinations, loading and dialogs | `svelte` |
+| `mallware-etc/svelte` | [Controls](https://github.com/devhowyalike/mallware-etc/blob/main/docs/controls.md) for floor plans, destinations, loading and dialogs | `svelte` |
 
 ### Install from source
 
@@ -93,7 +93,7 @@ export function openConcourse(canvas: HTMLCanvasElement, scene: Scene) {
 }
 ```
 
-Call `view.draw()` on the returned view in your frame loop. To walk forward half a meter, call `view.advance(0.5, 0)` before drawing. Call `view.dispose()` when removing the view. See the [walkthrough guide](docs/framework.md) for multiple destinations, loading and optional [year selection](docs/framework.md#optional-year-selection).
+Call `view.draw()` on the returned view in your frame loop. To walk forward half a meter, call `view.advance(0.5, 0)` before drawing. Call `view.dispose()` when removing the view. See the [walkthrough guide](https://github.com/devhowyalike/mallware-etc/blob/main/docs/framework.md) for multiple destinations, loading and optional [year selection](https://github.com/devhowyalike/mallware-etc/blob/main/docs/framework.md#optional-year-selection).
 
 ## Develop and verify
 
@@ -103,4 +103,4 @@ Call `view.draw()` on the returned view in your frame loop. To walk forward half
 
 In this checkout `@/core`, `@/three` and `@/svelte` resolve to the library sources. `@/starter/` belongs to the demo. The package build rewrites internal imports to relative paths. Consumers need no project aliases.
 
-See [Releasing Mallware Etc.](RELEASING.md) for the version policy and release process. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and attribution.
+See [Releasing Mallware Etc.](https://github.com/devhowyalike/mallware-etc/blob/main/RELEASING.md) for the version policy and release process. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and attribution.

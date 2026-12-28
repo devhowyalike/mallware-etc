@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -115,6 +116,20 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
   )
   // Check the examples as copied into an app with only public entry points.
   const readme = readFileSync(join(installed, 'README.md'), 'utf8')
+  assert.equal(readme, readFileSync('README.md', 'utf8'))
+  const repository = 'https://github.com/devhowyalike/mallware-etc/blob/main/'
+  for (const [, href] of readme.matchAll(/\]\(([^)]+)\)/g)) {
+    const [path] = href.split('#')
+    if (path.startsWith(repository)) {
+      assert.ok(existsSync(path.slice(repository.length)), `Missing repository file: ${href}`)
+    } else if (path && !path.startsWith('https://')) {
+      assert.ok(
+        pkg.files.some((file) => file.path === path),
+        `Missing package file: ${href}`
+      )
+    }
+  }
+
   const examples = Array.from(readme.matchAll(/```ts\n([\s\S]*?)\n```/g), ([, source], i) => {
     const file = `example-${i}.ts`
     writeFileSync(join(cwd, file), source)
