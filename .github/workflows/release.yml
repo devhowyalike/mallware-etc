@@ -52,6 +52,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency: release-main
+    outputs:
+      created: ${{ steps.github-release.outputs.release_created }}
+      sha: ${{ steps.github-release.outputs.sha }}
+      tag: ${{ steps.github-release.outputs.tag_name }}
     permissions:
       contents: write
       issues: write
@@ -67,6 +71,7 @@ jobs:
           package-manager-cache: false
       - run: npm ci --prefix tools/release-notes --ignore-scripts
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: github-release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -75,3 +80,74 @@ jobs:
         run: node tools/release-notes/run.js
         env:
           GH_TOKEN: ${{ github.token }}
+
+  package:
+    name: Test release archive
+    needs: release
+    # A release can succeed even if preparing the next PR fails.
+    if: >-
+      !cancelled() && needs.release.outputs.created == 'true' &&
+      needs.release.outputs.sha != '' && needs.release.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      artifact: ${{ steps.archive.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.release.outputs.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:package
+        env:
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+      - id: archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-${{ github.run_attempt }}
+          path: release.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish to npm
+    needs: [release, package]
+    if: >-
+      !cancelled() && needs.package.result == 'success' &&
+      github.repository == 'devhowyalike/mallware-etc' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          merge-multiple: true
+      - name: Publish the tested bytes and confirm registry integrity
+        env:
+          VERSION: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          expected="sha512-$(openssl dgst -sha512 -binary release.tgz | openssl base64 -A)"
+          url="https://registry.npmjs.org/mallware-etc/$VERSION"
+          status=$(curl -sS -o metadata.json -w '%{http_code}' "$url")
+          if [ "$status" = 404 ]; then
+            npm publish ./release.tgz --ignore-scripts --access public --provenance
+            curl -fsS --retry 36 --retry-all-errors --retry-delay 10 "$url" -o metadata.json
+          elif [ "$status" != 200 ]; then
+            echo "Unexpected registry response $status"
+            exit 1
+          fi
+          test "$(jq -er .dist.integrity metadata.json)" = "$expected"

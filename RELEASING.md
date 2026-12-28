@@ -6,21 +6,21 @@ The core, Three.js and Svelte entry points share one version. See [GitHub Releas
 
 1. Use [Conventional Commits](https://www.conventionalcommits.org/) on `main`. After verification passes, [Release Please](.github/workflows/release.yml) opens or updates a release PR when there are changes to release.
 2. Check that the version in `chore(release): prepare <version>` matches the changelog and package files. Review the release notes and checks. If GitHub asks for permission to run checks on the bot's PR, choose **Approve and run workflows**.
-3. Leave the PR open to collect more changes. Merge it when you're ready to publish. Once verification passes on `main`, Release Please tags the merge with the version number and creates the GitHub release.
+3. Leave the PR open to collect more changes. Merging it approves publication to GitHub and npm. Once verification passes on `main`, Release Please tags the merge with the version number and creates the GitHub release.
 
 If the merge message repeats a commit from the same PR, the [release notes filter](tools/release-notes/commits.ts) keeps the original commit link. Distinct entries and release notes unique to the merge are preserved.
 
 ## Publish to npm
 
-Publishing to npm is a separate maintainer action. A GitHub release alone does not put a package on the registry.
+The [release workflow](.github/workflows/release.yml) publishes only when Release Please creates a GitHub release on `main` in `devhowyalike/mallware-etc`. A separate job builds the released commit, checks the tag against the package version and tests the archive in a temporary app. The publish job receives that exact archive and verifies its integrity against the [npm registry](https://www.npmjs.com/package/mallware-etc).
 
-1. Start from a clean checkout of the release tag. Check that `npm whoami` shows the intended npm account. Use `npm login` if necessary.
-2. Run `npm ci`, `npm run build` and `npm run test:package`. The installation test checks the package contents, release notes and public imports in a temporary app.
-3. Run `npm pack --ignore-scripts --json` to archive that build. Check the version against the tag and save the reported `integrity` value. Set `archive` to the reported `filename` and preview the upload with `npm publish --dry-run "./$archive"`.
-4. Once publication is approved, run `npm publish "./$archive"` on that same archive and complete [npm authentication](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages/).
-5. Compare `npm view mallware-etc@<version> dist.integrity` with the saved integrity value. Check the [installation guide](README.md#use-the-package-in-another-project) in a fresh app.
+Only the publish job can request an OpenID Connect token. It runs without checking out source, installing dependencies or running package scripts. Local builds, forks, pull requests and manual verification runs cannot start this job.
 
-The release workflow never stores npm credentials. For automated publishing, configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for the specific GitHub Actions workflow.
+### Maintainer setup and recovery
+
+- In the package's [npm trusted publisher settings](https://docs.npmjs.com/trusted-publishers/), authorize GitHub Actions for `devhowyalike/mallware-etc`, workflow `release.yml`, with direct publishing enabled. No npm token belongs in GitHub secrets. Check npm's deadline for the first publish after creating a trusted publisher.
+- If publishing fails, check the GitHub release and the npm version before retrying. Rerun the failed publish job while its archive is available. It skips the upload when the version already exists and fails if the integrity differs.
+- If the trusted publisher expires, a maintainer must recreate it on npm before retrying. Never change the contents of a released version to resolve an integrity mismatch.
 
 ## How verification works
 
