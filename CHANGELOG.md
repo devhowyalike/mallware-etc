@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.3.0](https://github.com/devhowyalike/mallware-etc/compare/0.2.0...0.3.0) (2026-12-28)
+
+
+### Features
+
+* **build:** expose GLSL template compaction for Vite ([88d5dde](https://github.com/devhowyalike/mallware-etc/commit/88d5ddef5a39e086173fda04100712d801a37b5d))
+* **controls:** share pointer input, joystick and contextual hint behavior ([7cc0b3b](https://github.com/devhowyalike/mallware-etc/commit/7cc0b3b105f202bc2a6f1b85818052bb2de54eab))
+* **core:** share scene decoding and promote idle construction on visits ([eb656c6](https://github.com/devhowyalike/mallware-etc/commit/eb656c682052b243ed5ef16f5b575b60c5629582))
+* **input:** expose hover cancellation without interrupting drags ([895051b](https://github.com/devhowyalike/mallware-etc/commit/895051bdb958618922cbe51a33897f6ad9e2a231))
+* **navigation:** select visible destinations and focus the camera on objects ([98b7b8c](https://github.com/devhowyalike/mallware-etc/commit/98b7b8c8c5ab672f3cc36050411a09f45bda641f))
+* **runtime:** share environmental audio loops and frame diagnostics ([b856b27](https://github.com/devhowyalike/mallware-etc/commit/b856b27307456a6fce4ddd89d6470ddbca071a18))
+* **runtime:** share GPU preparation and walkthrough sessions ([b4d487f](https://github.com/devhowyalike/mallware-etc/commit/b4d487fafd5de913405854c4a792ee159a0fd741))
+* **runtime:** share walkthrough sessions across managed and custom renderers ([48e246e](https://github.com/devhowyalike/mallware-etc/commit/48e246eb57a8348f52538b0393fafc257a697e72))
+* **scenes:** share interruptible construction and coordinate layout transitions ([e7ae16d](https://github.com/devhowyalike/mallware-etc/commit/e7ae16db3830bd966f58624c443b73005b3292b5))
+* **session:** coordinate frame timing, layout holds and deferred resize ([ed20c18](https://github.com/devhowyalike/mallware-etc/commit/ed20c18183a4160a512c9fff80d59bd747858e4d))
+* **session:** prioritize local idle work and refresh approach suggestions ([57ae4be](https://github.com/devhowyalike/mallware-etc/commit/57ae4beccd47b3b6ed63d281bb11ae3095c604c1))
+* **stats:** expose renderer diagnostics and an optional Svelte panel ([db65c6a](https://github.com/devhowyalike/mallware-etc/commit/db65c6aa47b737bcac37223283c2d8f0ffa6d9d0))
+* **three:** manage KTX2 batches and release decoder workers ([b3b2bdf](https://github.com/devhowyalike/mallware-etc/commit/b3b2bdf5f8bb0606c04538408cad660fb844c659))
+* **three:** manage mirror targets and test visibility behind solid faces ([ead158a](https://github.com/devhowyalike/mallware-etc/commit/ead158a7c26ad69f8d082acc3e5eb4c9b7fe8db4))
+* **three:** prepare GPU resources and optional mirror passes incrementally ([e036974](https://github.com/devhowyalike/mallware-etc/commit/e03697456f7cbf35f0282deee56461b277a8783f))
+* **three:** share construction and camera previews for staged sections ([d0e0c40](https://github.com/devhowyalike/mallware-etc/commit/d0e0c404a641978022906e64dbd1a2736c2543ef))
+* **three:** share material and instance batches across render passes ([420d59b](https://github.com/devhowyalike/mallware-etc/commit/420d59bae1810f0d91ceb811b07d40f5e11af204))
+
+
+### Bug Fixes
+
+* **loading:** renew idle construction after scene disposal ([5b1aca9](https://github.com/devhowyalike/mallware-etc/commit/5b1aca97d1a6d8df738eb2c66cf5283e9f1cfcef))
+* **loading:** retry blocked idle fallbacks when a visit joins ([dd4b679](https://github.com/devhowyalike/mallware-etc/commit/dd4b6796e563f886f085e4c7d615e776fe45d41e))
+* **preview:** stop a waiting upload when its view is retired ([665a2fd](https://github.com/devhowyalike/mallware-etc/commit/665a2fd30fcc2a248077c20c3cf88d7c0ee56a7f))
+* **session:** honor placements started by frame input ([bdf0631](https://github.com/devhowyalike/mallware-etc/commit/bdf06318a57f2e9e005af3cd8f174ed3efbb581d))
+* **svelte:** allow multiple hint types to share dismissal state ([e2aaa8c](https://github.com/devhowyalike/mallware-etc/commit/e2aaa8c9b70e73bb390c36c5ad6e42918400992f))
+
+
+### Performance Improvements
+
+* **input:** coalesce mouse hover checks per frame ([070988c](https://github.com/devhowyalike/mallware-etc/commit/070988c67371c564a6c861c87cb46f15f0dcd514))
+* **three:** skip upload slices for resident WebGL textures ([a9295ee](https://github.com/devhowyalike/mallware-etc/commit/a9295eef8a5ca9601af862409f9079a2e11f6236))
+
 ## [0.2.0](https://github.com/devhowyalike/mallware-etc/compare/0.1.2...0.2.0) (2026-12-28)
 
 
