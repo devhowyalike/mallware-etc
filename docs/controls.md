@@ -38,3 +38,16 @@ Use `createHint` with a reactive preference and shared dismissal set.
 Attach its timer to the visible row to pause expiry on hover and focus.
 Call `promptGrace` with the hint and a duration lookup in seconds to
 retain an action briefly when the visitor turns away.
+
+## Optional performance panel
+
+Mount `StatsPanel` from `mallware-etc/svelte` with the scene canvas. After
+mounting, pass `panel.readouts()` to `rendererStats` from `mallware-etc/three`.
+Call `sample(now)` before each frame and `finish()` after drawing. Call
+`resize()` after a viewport change and `dispose()` before unmounting.
+The sampler counts nested passes together and paints at most four times
+per second. F3 toggles visibility. Supply `record` for Shift+R recording.
+
+The host styles `#walkthrough-stats` and positions it at the viewport origin
+when `.placed` is set. Supply `activeDialog` for modal interaction and a
+children snippet receiving a picker for application settings.

@@ -33,6 +33,7 @@ export {
   within,
 } from '@/core/movement.js'
 export { createCalendar, definePlace, type Place, type Years } from '@/core/place.js'
+export { storedPreference } from '@/core/preferences.js'
 export { type Detail, type Section, sceneBuilder } from '@/core/scenes/builder.js'
 export { layoutTransition, lazySection, sceneLayout } from '@/core/scenes/layout.js'
 export { preparationQueue, type Routes, retainSections } from '@/core/scenes/queue.js'
