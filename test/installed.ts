@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -22,6 +30,8 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
   const [pkg] = Object.values<{ filename: string; files: { path: string }[] }>(
     JSON.parse(result.toString())
   )
+  const tag = process.env.RELEASE_TAG
+  if (tag) assert.equal(pkg.filename, `mallware-etc-${tag}.tgz`, 'Release tag and archive disagree')
   const documents = [
     'package.json',
     'README.md',
@@ -154,4 +164,7 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
   } finally {
     await server.close()
   }
+
+  // The publish job receives exactly the archive installed by this test.
+  if (tag) copyFileSync(join(cwd, pkg.filename), 'release.tgz')
 })
