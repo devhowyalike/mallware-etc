@@ -12,6 +12,7 @@ export {
 } from '@/three/gpu.js'
 export { GraphicsStartupError } from '@/three/graphics-error.js'
 export { drawList } from '@/three/instances.js'
+export { ktx2Batch, type TextureBatch } from '@/three/ktx2.js'
 export { MirrorBatches } from '@/three/mirror-batches.js'
 export { projectedBounds, through } from '@/three/portals.js'
 export { AdaptiveQuality, drawingRatio } from '@/three/quality.js'

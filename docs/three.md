@@ -104,3 +104,17 @@ cannot determine visibility. Preparation restores the render target and
 virtual camera before yielding. Set `restoreCamera: false` to keep the
 projection. For an already projected pass, give `prepareMeshes` a
 `mirror()` callback returning the camera and target provider.
+
+## Decode compressed textures
+
+Use `ktx2Batch({ transcoder, create, failed, open }, build)` with the two
+Basis URLs in `transcoder.wrapper` and `transcoder.wasm`. The `create`
+callback receives a Three.js loading manager and returns a KTX2 loader
+configured for the active renderer. Use `failed(error)` to identify
+transcoder failures so a bad texture only invalidates its own download.
+
+Inside `build`, await `batch.all(urls.map(url => batch.load(url)))`. A
+second argument to `load` can validate the texture before caching succeeds.
+The result contains the build's `value` and a `decode` function for later
+assets. The latter reuses downloaded transcoder bytes with a fresh worker
+and releases temporary URLs on success or failure.
