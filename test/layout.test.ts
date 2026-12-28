@@ -89,6 +89,7 @@ test('idle decoding waits for resident files and retries a fallback only on a vi
     },
   })
   const { section, load, getScene } = lazySection(jobs, construction.build)
+  section.release = () => {} // This studio only retires its preview.
   const idle = construction.attach(section, load)
   await network.need(code.key, code.run)
   assert.equal(idle(), false)
@@ -105,8 +106,11 @@ test('idle decoding waits for resident files and retries a fallback only on a vi
   assert.deepEqual(getScene(), { name: 'studio' })
   assert.equal(network.state('floor'), undefined)
   assert.equal(network.state(code.key), undefined)
+  section.release()
   section.beginDecode!()
   assert.equal(idle(), false)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(attempts, 2, 'a retained scene skips decoding on the next visit')
 })
 
 test('a visit joining a failed idle fallback retries once after sibling decodes finish', async (t) => {
@@ -169,6 +173,41 @@ test('a visit still reports an ordinary decode failure without retrying', async 
   construction.attach(section, load)
   await assert.rejects(section.prepare('spring'), /invalid scene/)
   assert.equal(attempts, 1)
+})
+
+test('disposing a section renews idle construction and early decoding', async () => {
+  const network = createNetwork()
+  const code = { key: 'code:gallery', run: async () => 'gallery' }
+  let decodes = 0
+  const construction = sceneConstruction({
+    network,
+    code,
+    files: () => [],
+    name: 'gallery',
+    async decode() {
+      return ++decodes
+    },
+    async build(_, version) {
+      return { version }
+    },
+  })
+  const { section, load } = lazySection(() => [code], construction.build, { dispose() {} })
+  const idle = construction.attach(section, load)
+  await network.need(code.key, code.run)
+  assert.ok(idle())
+  await section.prepare('winter')
+  assert.equal(decodes, 1)
+  section.release!()
+  assert.equal(idle(), false, 'wait for the module to be resident again')
+  await network.need(code.key, code.run)
+  assert.ok(idle())
+  assert.deepEqual(await load(), { version: 2 })
+  section.release!()
+  section.beginDecode!()
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(decodes, 3, 'a third visit starts decoding before placement')
+  await section.prepare('summer')
+  assert.deepEqual(await load(), { version: 3 })
 })
 
 test('a promoted build releases a parked checkpoint without another idle frame', async (t) => {

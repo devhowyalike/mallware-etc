@@ -195,4 +195,6 @@ returned function advances idle work. Visits promote a parked build and
 share any early decode. If an idle decoder needed an unfetched fallback
 and failed while a visit joined it, the visit retries once with downloads
 enabled. Other failures still reach the caller. Only successful construction
-releases the files. Use a separate construction per persistent scene.
+releases the files. Use a separate construction per section. When a
+`lazySection` disposes its scene, the next build gets a fresh idle budget.
+Releasing a preview alone keeps the built scene ready.

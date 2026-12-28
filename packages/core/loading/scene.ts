@@ -34,7 +34,7 @@ export function sceneConstruction<M, R, T>({
   build: (module: M, resources: R, checkpoint: Checkpoint) => Promise<T>
   moduleReady?: () => boolean
 }) {
-  const budget = constructionBudget()
+  let budget = constructionBudget()
   async function start() {
     const module = await network.need(code.key, code.run)
     const keys = new Set([code.key, ...files()])
@@ -97,15 +97,29 @@ export function sceneConstruction<M, R, T>({
         // The shared build observes the failure and owns the next retry.
         void decoding.catch(() => {})
       }
-      const required = files()
-      return idleConstruction(
-        budget,
-        () =>
-          !built &&
-          (network.state(code.key) === 'done' || !!moduleReady?.()) &&
-          required.every((key) => network.state(key) === 'done' || key.startsWith('data:')),
-        construct
-      )
+      function idleBuild() {
+        const required = files()
+        return idleConstruction(
+          budget,
+          () =>
+            !built &&
+            (network.state(code.key) === 'done' || !!moduleReady?.()) &&
+            required.every((key) => network.state(key) === 'done' || key.startsWith('data:')),
+          construct
+        )
+      }
+      let idle = idleBuild()
+      const release = section.release
+      if (!release) return idle
+      section.release = () => {
+        release()
+        // A section can also release just its preview and keep the scene.
+        if (!built || section.built?.() !== false) return
+        built = false
+        budget = constructionBudget()
+        idle = idleBuild()
+      }
+      return () => idle()
     },
   }
 }
