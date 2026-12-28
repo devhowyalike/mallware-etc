@@ -195,8 +195,8 @@ invalidate when the hold ends.
 and retires travel and layout work. Use `session.signal` for other
 listeners tied to this lifetime. The host owns the renderer and scenes.
 
-The managed `createWalkthrough` in `mallware-etc/three` uses this same
-session internally and creates the view and supplies its frame callback.
+The managed `createWalkthrough` in `mallware-etc/three` creates the view
+and supplies its frame callback to this same session.
 
 ### Spend idle frames and suggest destinations
 
@@ -220,6 +220,10 @@ withdraws it during travel and refreshes it when travel ends. Omit
 `entering` when the travel agent's loading state covers the transition.
 
 ### Building a shared scene
+
+For a self-contained section with one download job and a separate preview
+camera, use [`stagedSection`](three.md#prepare-a-view-before-its-first-draw). It shares the
+build and GPU work between idle preparation and arrival.
 
 Use `sceneJobs(code, files())` for a module and its required downloads.
 Create `sceneConstruction` with the same code and files, a network, a name
