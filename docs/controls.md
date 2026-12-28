@@ -1,0 +1,24 @@
+# Svelte controls
+
+The components under [packages/svelte](../packages/svelte) receive data and callbacks from the app. Use the named exports from `mallware-etc/svelte` with a Svelte-aware bundler. With Vite, install Svelte 5 and `@sveltejs/vite-plugin-svelte` and add `svelte()` to your plugins. Use TypeScript's `bundler` module resolution. For server rendering, include `mallware-etc` in `ssr.noExternal` so Vite can compile the components.
+
+| Component | Caller supplies |
+| --- | --- |
+| [FloorPlan](../packages/svelte/FloorPlan.svelte) | SVG view box, projected pins, optional visitor marker and an artwork snippet. Use the pin snippet for insets. Supply the CSS colors `--ink` and `--yellow`. Pair the map with accessible destination buttons. |
+| [Destinations](../packages/svelte/Destinations.svelte) | An ordered list of `id`, `label` and numeric `shortcut` values, plus the current location. Use `prefix` to scope button IDs, `events` to bind actions and the optional `extra` snippet for a year action. |
+| [YearPicker](../packages/svelte/YearPicker.svelte) | The parent dialog ID, available previews, current preview and a callback. Each preview has a year, image, caption and description. Use `immediate` to depart on selection. |
+| [LoadingScreen](../packages/svelte/LoadingScreen.svelte) | A heading snippet, initial status, follow-up messages and the two startup failure messages. A place can supply IDs for the screen and error templates. |
+| [History](../packages/svelte/History.svelte) | Paragraphs and an optional year action with a hint. The parent dialog handles focus, closing and layout. |
+| [HistoryDialog](../packages/svelte/HistoryDialog.svelte) | A title, optional caption and paragraphs. A native dialog pairs the heading with the dialog's accessible name. Bind `dialog` to call `showModal()` from a mounted component. |
+
+## Choosing when to render
+
+Update the displayed location or year when a visit succeeds. An open map can receive the visitor marker while the player moves. Keep the camera pose out of component state when the map is closed.
+
+GET BUSY uses [server rendering](../apps/starter/entry-server.ts) to put its initial destination, year options and history in the HTML. No Svelte runtime ships in the starter browser bundle. The [entry script](../apps/starter/main.ts) uses native events and updates the heading and current button only when their values change. The [place](../apps/starter/place.ts) supplies the order for both the buttons and the keyboard bindings.
+
+## Styling and checks
+
+The components leave styling to each app. GET BUSY has a [separate stylesheet](../apps/starter/style.css).
+
+Run `node --import tsx --test test/starter.test.ts` to exercise the production page, its markup before JavaScript runs and the development server.

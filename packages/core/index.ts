@@ -1,0 +1,54 @@
+export { createGamepadReader, pollGamepads, readStick } from '@/core/input/gamepad.js'
+export { modified, movementKeys } from '@/core/input/keyboard.js'
+export { pointerDrag } from '@/core/input/pointer.js'
+export { type IdleJob, idleScheduler, runIdleFrame } from '@/core/loading/idle.js'
+export { settleAll, sharedByKey, sharedLoad } from '@/core/loading/shared-load.js'
+export {
+  type Bounds,
+  blocked,
+  bounds,
+  createMovement,
+  type Footprint,
+  makeRoom,
+  maxWalkStep,
+  move,
+  radius,
+  type Walkable,
+  within,
+} from '@/core/movement.js'
+export { createCalendar, definePlace, type Place, type Years } from '@/core/place.js'
+export { type Detail, type Section, sceneBuilder } from '@/core/scenes/builder.js'
+export { preparationQueue, type Routes, retainSections } from '@/core/scenes/queue.js'
+export { unmeasured, VisitRecorder, VisitTiming } from '@/core/scenes/timing.js'
+export {
+  type Arrival,
+  type Bearing,
+  center,
+  type Extent,
+  type Facade,
+  lookAt,
+  type Pin,
+  type Point,
+  type Volume,
+} from '@/core/spatial/coordinates.js'
+export { defineFloor, stairFlight } from '@/core/spatial/floors.js'
+export {
+  createSpatial,
+  type Feature,
+  floorLocator,
+  type Landmark,
+} from '@/core/spatial/registry.js'
+export { createTravel, type Job, SupersededVisit, type TravelState } from '@/core/travel/agent.js'
+export {
+  browserConnection,
+  type Connection,
+  createNetwork,
+  direct,
+  download,
+  fileSource,
+  type Network,
+  type Open,
+  type Priority,
+  type Run,
+  speculationAllowed,
+} from '@/core/travel/network.js'

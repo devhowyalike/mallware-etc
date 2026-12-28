@@ -1,0 +1,111 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #163535;
+  color: #fff5df;
+  font: 16px system-ui;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100dvh;
+  touch-action: none;
+}
+header,
+footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 4vw;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+header {
+  top: 0;
+  background: #163535;
+}
+footer {
+  bottom: 0;
+  background: linear-gradient(transparent, #122d2ceb);
+  padding-top: 44px;
+  pointer-events: none;
+}
+footer div {
+  pointer-events: auto;
+}
+small {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+  color: #ffaf71;
+}
+h1,
+h2 {
+  margin: 0;
+  font:
+    normal clamp(25px, 3vw, 40px) Georgia,
+    serif;
+}
+button,
+select {
+  background: #fff5df;
+  color: #163535;
+  border: 0;
+  padding: 0 16px;
+  min-height: 44px;
+  cursor: pointer;
+  font: inherit;
+}
+button:hover,
+button[aria-current='location'],
+button:active {
+  background: #ffaf71;
+}
+:focus-visible {
+  outline: 3px solid #49f2e0;
+  outline-offset: 2px;
+}
+#pad button {
+  touch-action: none;
+  user-select: none;
+  font-size: 24px;
+  width: 54px;
+}
+dialog {
+  max-width: min(90vw, 420px);
+  padding: 32px;
+  color: inherit;
+  background: #163535;
+  border: none;
+  line-height: 1.6;
+}
+dialog::backdrop {
+  background: #14292aa8;
+}
+@media (max-width: 780px) {
+  header {
+    gap: 10px;
+    padding: 10px;
+  }
+  header div:last-child {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+  }
+  footer {
+    justify-content: center;
+  }
+  footer span {
+    display: none;
+  }
+  button,
+  select {
+    padding: 0 10px;
+  }
+}

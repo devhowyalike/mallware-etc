@@ -1,0 +1,73 @@
+import type { Point } from '@/core'
+import {
+  blocked,
+  bounds,
+  createCalendar,
+  createSpatial,
+  defineFloor,
+  definePlace,
+  floorLocator,
+  radius,
+  stairFlight,
+  within,
+} from '@/core'
+
+export const flight = stairFlight({ steps: 3, tread: 0.35, rise: 0.15 })
+export const mainFloor = defineFloor({ eyeHeight: 1.6, height: (_, z) => flight.stepped(-z) })
+
+function room(z: number) {
+  const position = { x: 0, y: mainFloor.height(0, z), z }
+  return () => ({
+    map: 'hall' as const,
+    position,
+    arrival: { x: 0, y: mainFloor.eyeY(0, z), z, yaw: 0, pitch: 0 },
+  })
+}
+
+const calendar = createCalendar(['1975', '1999'])
+export const getBusy = definePlace({
+  calendar,
+  start: 'atrium',
+  locations: {
+    atrium: {
+      section: 'hall',
+      label: 'Atrium',
+      years: calendar.years,
+      floor: 'main',
+      inside: 'default',
+      site: room(6),
+      history:
+        'At GET BUSY, the original amber panels gave way to a cooler blue palette in 1999. Look through the central opening to see the new gallery.',
+    },
+    gallery: {
+      section: 'hall',
+      label: 'Gallery',
+      years: ['1999'],
+      floor: 'main',
+      inside: ({ z }: Point) => z < 0,
+      site: room(-2),
+      history:
+        'The gallery opened in 1999, three steps above the atrium. It is shown in its only available year. Return to the atrium to resume your chosen year.',
+    },
+  },
+})
+export type Room = keyof typeof getBusy.locations
+export const rooms = (Object.keys(getBusy.locations) as Room[]).map((id, index) => ({
+  id,
+  label: getBusy.locations[id].label,
+  shortcut: index + 1,
+}))
+export function roomTitle({ name, year }: { name: string; year: Year }) {
+  return `${name} · ${year}`
+}
+export type Year = (typeof calendar.years)[number]
+export const routes = { welcome: ['atrium'], atrium: ['gallery'], gallery: ['atrium'] } as const
+
+const hall = bounds(0, 0, 10, 16)
+export const walls = [-1, 1].map((side) => bounds(side * 3.25, 0, 3.5, 0.3))
+export function walkable(x: number, z: number) {
+  return within(x, z, radius, hall) && !blocked(x, z, radius, walls)
+}
+
+export const spatial = createSpatial(getBusy, { hall: { years: calendar.years } })
+export const roomAt = floorLocator(getBusy.locations, 'main')

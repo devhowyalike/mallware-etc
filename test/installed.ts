@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { test } from 'node:test'
+import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { createServer } from 'vite'
+
+// An external app should work without access to our checkout, aliases or build tools.
+test('the npm package supports core-only, Three.js and server-rendered Svelte consumers', async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'mallware-consumer-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const result = execFileSync('npm', [
+    'pack',
+    '--ignore-scripts',
+    '--json',
+    '--pack-destination',
+    cwd,
+  ])
+  // npm 11 returns an array and npm 12 keys the result by package name.
+  const [pkg] = Object.values<{ filename: string; files: { path: string }[] }>(
+    JSON.parse(result.toString())
+  )
+  for (const { path } of pkg.files)
+    assert.match(path, /^(dist\/|package\.json$|README\.md$|LICENSE$|NOTICE$)/)
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
+  execFileSync(
+    'npm',
+    ['install', '--ignore-scripts', '--offline', '--no-audit', '--no-fund', './' + pkg.filename],
+    { cwd }
+  )
+
+  const run = (code: string) =>
+    execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd })
+  run(`
+    import assert from 'node:assert/strict'
+    import { createCalendar } from 'mallware-etc/core'
+    import { GraphicsStartupError } from 'mallware-etc/three/graphics-error'
+    assert.equal(createCalendar(['1975', '1999']).yearAt(['1999'], '1975'), '1999')
+    assert.ok(new GraphicsStartupError() instanceof Error)
+    for (const peer of ['three', 'svelte']) assert.throws(() => import.meta.resolve(peer))
+    assert.throws(() => import.meta.resolve('mallware-etc/dist/core/place.js'))
+  `)
+
+  // Supply just the locked peers. No registry or sibling project is needed.
+  mkdirSync(join(cwd, 'node_modules/@types'))
+  for (const name of ['three', '@types/three', 'svelte'])
+    symlinkSync(resolve('node_modules', name), join(cwd, 'node_modules', name), 'junction')
+  run(`
+    import assert from 'node:assert/strict'
+    import { PerspectiveCamera, Frustum } from 'three'
+    import { GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
+    import { GraphicsStartupError as StartupError } from 'mallware-etc/three/graphics-error'
+    assert.equal(GraphicsStartupError, StartupError)
+    assert.ok(viewFrustum(new PerspectiveCamera()) instanceof Frustum)
+  `)
+  writeFileSync(
+    join(cwd, 'app.ts'),
+    `
+    import { createCalendar, definePlace } from 'mallware-etc/core'
+    import { createWalkthrough } from 'mallware-etc/three'
+    import { HistoryDialog } from 'mallware-etc/svelte'
+    const place = definePlace({
+      calendar: createCalendar(['1975', '1999']),
+      start: 'hall',
+      locations: { hall: { years: ['1975'], label: 'Hall', section: 'main' } }
+    })
+    place.arrival('hall', '1999')
+    // @ts-expect-error Destinations remain literal after declaration generation.
+    place.arrival('unknown', '1975')
+    // @ts-expect-error Years remain literal after declaration generation.
+    place.arrival('hall', '2000')
+  `
+  )
+  execFileSync(
+    process.execPath,
+    [
+      resolve('node_modules/typescript/bin/tsc'),
+      '--noEmit',
+      '--strict',
+      '--module',
+      'esnext',
+      '--moduleResolution',
+      'bundler',
+      '--target',
+      'es2022',
+      '--lib',
+      'es2024,dom,dom.iterable',
+      'app.ts',
+    ],
+    { cwd, stdio: 'inherit' }
+  )
+
+  writeFileSync(
+    join(cwd, 'entry.js'),
+    `
+    import { render } from 'svelte/server'
+    import { HistoryDialog } from 'mallware-etc/svelte'
+    export const html = render(HistoryDialog, { props: { title: 'Hall', paragraphs: ['Welcome'] } }).body
+  `
+  )
+  const server = await createServer({
+    root: cwd,
+    configFile: false,
+    plugins: [svelte({ configFile: false })],
+    server: { middlewareMode: true, watch: null, ws: false },
+    optimizeDeps: { noDiscovery: true },
+    ssr: { noExternal: ['mallware-etc'] },
+  })
+  try {
+    const { html } = await server.ssrLoadModule('/entry.js')
+    assert.match(html, /<h2[^>]*>Hall<\/h2>/)
+    assert.match(html, /<p>Welcome<\/p>/)
+  } finally {
+    await server.close()
+  }
+})
