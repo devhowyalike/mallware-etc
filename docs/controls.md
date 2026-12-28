@@ -25,11 +25,12 @@ Run `node --import tsx --test test/starter.test.ts` to exercise the production p
 
 ## Pointer movement and hints
 
-Use `pointerControls` from `mallware-etc/core` with a canvas, hit testing
-and action callbacks. Set drag and pointer lock sensitivity independently.
-Hover checks use the latest mouse position once per frame. Read coordinates
-from the event in `targetAt`. Taps and drags are handled immediately.
-Call `reset()` when input is interrupted and `dispose()` on unmount.
+Bind [`pointerControls`](input.md#pointer-controls) once when the canvas mounts.
+Choose the cleanup method according to what changed.
+
+- Call `clearHover()` when the view changes under the cursor. It cancels the queued hit test and removes the hover class while preserving an active drag.
+- Call `reset()` when a dialog interrupts input. It also forgets the active pointer. Reset any held keys or joystick state separately.
+- Call `dispose()` on unmount to reset pointer state and remove the canvas and document listeners.
 
 Bind a reactive stick to `Joystick` so the component can update its axes and
 reset the pointer on release or cancellation. The movement loop reads the
@@ -47,19 +48,28 @@ child span as the knob.
 <Joystick label="Move around the gallery" bind:stick />
 ```
 
-Use `createHint` with a reactive preference and shared dismissal set.
-Attach its timer to the visible row to pause expiry on hover and focus.
-Call `promptGrace` with the hint and a duration lookup in seconds to
-retain an action briefly when the visitor turns away.
+Use `createHint` with a reactive preference and a shared `SvelteSet` of
+dismissed IDs. Set `duration` and the `timing` fields in milliseconds.
+Call `hint.update(id)` when the target changes. Render `hint.visible` and
+use `{@attach hint.timer}` on its row to pause expiry on hover and focus.
+
+To keep an action available briefly when the visitor turns away, create
+`const reach = promptGrace(hint, secondsFor)` with durations in seconds.
+Drive the hint through `reach.update(id, allowGrace)` and read `reach.target`
+for actions. Pass `undefined` for a missed target and allow grace only
+while the visitor remains in range. See the [controls example](../test/Controls.svelte).
 
 ## Optional performance panel
 
 Mount `StatsPanel` from `mallware-etc/svelte` with the scene canvas. After
-mounting, pass `panel.readouts()` to `rendererStats` from `mallware-etc/three`.
+mounting, call `rendererStats(renderer, panel.readouts(), options)` from `mallware-etc/three`.
 Call `sample(now)` before each frame and `finish()` after drawing. Call
 `resize()` after a viewport change and `dispose()` before unmounting.
 The sampler counts nested passes together and paints at most four times
-per second. F3 toggles visibility. Supply `record` for Shift+R recording.
+per second. F3 toggles visibility. Use `?stats=0` to start hidden.
+Supply `options.record` to enable Shift+R. It returns a [frame log](framework.md#sound-and-diagnostics),
+`input()`, `snapshot()` for the player, year and quality level, and `stop()`
+for cleanup. Press Shift+R again to stop and save the CSV.
 
 The host styles `#walkthrough-stats` and positions it at the viewport origin
 when `.placed` is set. Supply `activeDialog` for modal interaction and a

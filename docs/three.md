@@ -27,7 +27,7 @@ The [mirror crop](../packages/three/restrict-mirror.ts) bounds a reflection to t
 
 Use [asset policies](framework.md#prepare-assets-for-a-location-or-floor)
 to select work. Create one set of attachments per mounted scene. Keys must
-match the names used by the plan and the URLs used for background jobs.
+match the owner names in the plan. Use the same URLs as the background jobs.
 
 ```ts
 import { fileSource } from 'mallware-etc/core'
@@ -90,6 +90,11 @@ preview.advance('gallery', start)
 await preview.finish('gallery', start)
 ```
 
+Use `prepareFirstView` for a single visit. Use `stagedView` when idle
+frames can start the work early. Pass `select` to `firstViewSteps` to
+select layers before visibility checks. Set `compileScene` if another
+scene supplies the lighting and environment for shader compilation.
+
 Use a key that identifies the camera and layout. Changing the key replaces
 pending work. Call `clear()` when the same key needs fresh preparation.
 A waiting `finish()` stops when the preview is replaced or cleared.
@@ -113,9 +118,13 @@ For a known mesh list, use `prepareMeshes(renderer, scene, camera, meshes)`
 as the iterator for an area or texture attachment. It compiles batches,
 then submits loaded maps and resolves new program uniforms. An extended
 renderer can provide `initGeometry(mesh)` and `textureReady(texture)`.
-Standard Three.js uploads buffers on the first draw. Pass `timings` to
-record work in the current visit. Use `opening: true` to retain the layer
-selection and defer uniform queries to the first draw.
+Standard Three.js uploads buffers on the first draw. For custom submission,
+`meshUploads(meshes)` yields meshes and deduplicates loaded maps and texture
+uniforms. It skips depth and render target textures.
+
+Pass `timings` to record work in the current visit. Use `opening: true` to
+defer uniform queries to the first draw. In `firstViewSteps` this also
+retains the selected camera layers.
 
 For planar mirrors, supply an optional `reflection(mesh)` callback to
 `firstViewSteps` or `prepareFirstView`. Return undefined for ordinary meshes.
@@ -139,22 +148,28 @@ transcoder failures so a bad texture only invalidates its own download.
 Inside `build`, await `batch.all(urls.map(url => batch.load(url)))`. A
 second argument to `load` can validate the texture before caching succeeds.
 The result contains the build's `value` and a `decode` function for later
-assets. The latter reuses downloaded transcoder bytes with a fresh worker
-and releases temporary URLs on success or failure.
+assets. Pass `open: fileSource(network)` to reuse transcoder bytes for
+later decodes. Each later decode creates a fresh loader and releases
+temporary URLs on success or failure. With the default `open`, the loader
+uses the original URLs.
 
 ## Target and inspect objects
 
-Use `volumeBox` to turn a spatial volume into a Three.js box. Pass a
-`DestinationSelector` the current pose, eligible areas, target boxes or
-directions and blocking boxes. Exact hits take priority. Pass the previous
-selection as `facing` for retention during assisted approaches. Query
-`eligible(id)` after selection to decide whether to extend a prompt.
+Use `volumeBox` to turn a spatial volume into a Three.js box. Call
+`selector.select({ player, areas, entries, obstacles, facing })` on a
+`DestinationSelector`. Each entry supplies an ID, targets with area checks
+and an optional `assist` predicate. The nearest unblocked box hit wins,
+followed by assisted matches and then [direction matches](spatial-registry.md#view-direction-and-targets).
+Pass the previous selection as `facing` for retention during assisted
+approaches. Query `selector.eligible(id)` after selection to decide whether
+to extend a [prompt](controls.md#pointer-movement-and-hints).
 
 For direct interaction, use `pickIntersection` or `pickVisibleMesh` with
 normalized device coordinates. Call `setupFocus(player, camera)` once,
-then `focusOn(point, width)` to inspect an object. Advance with elapsed
-seconds, an interruption flag and the reduced-motion preference. Update
-the camera from the player pose when the method returns true.
+then `focusOn(point, width)` to inspect an object. Call `focusOn()` to end
+inspection. When `advance(seconds, interrupted, reducedMotion)` returns
+true, apply `setCameraPose(camera, player)` and call
+`camera.updateProjectionMatrix()` for the new zoom.
 
 ## Visibility and mirror targets
 
@@ -168,26 +183,31 @@ visibility predicate, room key and world-space pane boxes with `add`.
 Call `before(camera)` in the scene's before-render callback. Use `select`
 to update viewer layers and enable the pass, `refresh` to schedule updates,
 and `prepare` and `restore` for reflection-specific instance selection.
-Call the same restore callback after rendering if it mutates the scene.
-Use `reflected` for first-view selection, `setScale` for target resolution
-and `release` to free the target allocations.
+For live draws, call your restore callback after the reflection if
+preparation mutates the scene. For first-view selection, `reflected(surface)`
+calls it automatically. Use `setScale` for target resolution and `release`
+to free the target allocations.
 
 ## Batching
 
 Use `materialBatches` with an ordered list of sections and your geometry merge
 function. The resulting ranges count indices or non-indexed vertices per
-section. Use `shaderPair` for mixed regular and instanced draws.
+section. Use `shaderPair(parameters, true)` for mixed regular and instanced
+draws so each has its own material while sharing uniforms.
 
 Supply `instanceBatch` with meshes sized for all placements. For each pass,
 add visible indices to `direct` or the optional `reflected` list, then call
-`finish()` even for an empty selection. Pass the eye position to `add` for
-distance selection or force full or reduced detail. The two thresholds
-prevent flicker. Use `withShadowMap` only for synchronous rendering work.
+`finish()` even for an empty selection. With `detail` configured, use
+`direct.add(index, eye)` to switch detail by distance. Separate `near`
+and `far` thresholds prevent flicker. Pass `'full'` or `'reduced'` instead
+of the eye to force a level. Reflections always use full detail.
+Use `withShadowMap` only for synchronous rendering work.
 
 ## Vite builds
 
-Install TypeScript as a development dependency and add `shaders` from
-`mallware-etc/build` to the Vite plugins list. It compacts GLSL templates
-in TypeScript under `src/` during builds. Use `/* glsl */` before partial
-templates without a main function. The plugin preserves interpolations
+Install TypeScript as a development dependency and add the `shaders` object
+from `mallware-etc/build` to the Vite plugins list (`plugins: [shaders]`).
+It compacts GLSL templates in TypeScript under `src/` during builds. Use `/* glsl */` before partial
+templates without the literal text `void main(`. Use `await compactShaders(source)`
+to apply the same transform outside Vite. The plugin preserves interpolations
 and directive line breaks. The runtime entry points do not load TypeScript.
