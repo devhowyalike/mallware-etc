@@ -44,6 +44,23 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     { cwd }
   )
 
+  const installed = join(cwd, 'node_modules/mallware-etc')
+  const manifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'))
+  assert.equal(manifest.name, 'mallware-etc')
+  assert.ok(!manifest.private)
+  assert.equal(manifest.publishConfig.access, 'public')
+  assert.equal(manifest.publishConfig.registry, 'https://registry.npmjs.org/')
+  assert.equal(manifest.version, JSON.parse(readFileSync('package.json', 'utf8')).version)
+  assert.equal(
+    readFileSync(join(installed, 'CHANGELOG.md'), 'utf8'),
+    readFileSync('CHANGELOG.md', 'utf8')
+  )
+  for (const peer of ['three', '@types/three', 'svelte']) {
+    assert.ok(manifest.peerDependencies[peer])
+    assert.equal(manifest.peerDependenciesMeta[peer].optional, true)
+    assert.equal(manifest.dependencies?.[peer], undefined)
+  }
+
   const run = (code: string) =>
     execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd })
   run(`
@@ -87,7 +104,7 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
   `
   )
   // Check the examples as copied into an app with only public entry points.
-  const readme = readFileSync(join(cwd, 'node_modules/mallware-etc/README.md'), 'utf8')
+  const readme = readFileSync(join(installed, 'README.md'), 'utf8')
   const examples = Array.from(readme.matchAll(/```ts\n([\s\S]*?)\n```/g), ([, source], i) => {
     const file = `example-${i}.ts`
     writeFileSync(join(cwd, file), source)
