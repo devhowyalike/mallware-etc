@@ -53,7 +53,8 @@ export function stagedSection<Year extends string, Resources, Scene extends obje
     const id = key(year)
     if (view.ready(id)) return false
     view.advance(id, () => preview(scene, year))
-    return true
+    // Lend the frame to another section while the driver links.
+    return view.worked()
   }
   section.release = () => {
     view.clear()

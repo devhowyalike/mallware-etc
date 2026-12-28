@@ -1,16 +1,38 @@
 // Yield at construction boundaries when a frame's CPU allowance is spent.
 // Asset tools can also build scenes outside a browser.
+// Browsers stop animation frames in hidden tabs, so a timer keeps a visit moving.
+const frameTimeout = 250
 function nextFrame() {
-  return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+  return new Promise<void>((resolve) => {
+    let frame: number | undefined
+    const timer = setTimeout(() => {
+      if (frame !== undefined) globalThis.cancelAnimationFrame?.(frame)
+      resolve()
+    }, frameTimeout)
+    frame = requestAnimationFrame(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
 }
 
 export function frameBudget(ms = 8, pause = nextFrame) {
+  return sleepingBudget(ms, pause).checkpoint
+}
+
+// Also wait for something other than CPU time, however little has been spent.
+// Time asleep never counts against the allowance.
+export function sleepingBudget(ms = 8, pause = nextFrame) {
   let start = performance.now()
-  return async () => {
-    if (typeof requestAnimationFrame !== 'function' || performance.now() - start < ms) return
-    await pause()
+  async function sleep(wait: () => Promise<void>) {
+    await wait()
     start = performance.now()
   }
+  async function checkpoint() {
+    if (typeof requestAnimationFrame !== 'function' || performance.now() - start < ms) return
+    await sleep(pause)
+  }
+  return { checkpoint, sleep }
 }
 
 // A chain of prioritized scheduler continuations can delay the next animation

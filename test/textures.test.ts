@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Texture } from 'three'
+import {
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  Texture,
+  type WebGLRenderer,
+} from 'three'
 import { direct } from '@/core'
-import { areaPreparation, textureAssets } from '@/three'
+import { areaPreparation, prepareMeshes, shadersPending, textureAssets } from '@/three'
 
 test('mesh demand uses the target camera, retains its fallback and shares decoding', async (t) => {
   const camera = new PerspectiveCamera()
@@ -74,4 +82,43 @@ test('a shared fixture warms once and keeps its material across a layout change'
   assert.equal(material.mock.callCount(), 1)
   assert.equal(material.mock.calls[0].result?.map, map)
   assert.equal(initTexture.mock.callCount(), 1)
+})
+
+test('a mesh texture forwards pending links from its submit callback', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const camera = new PerspectiveCamera()
+  const mesh = new Mesh(new PlaneGeometry(), new MeshBasicMaterial())
+  let ready = false
+  let queries = 0
+  const programs: object[] = []
+  const renderer = {
+    info: { programs },
+    initTexture() {},
+    compile() {
+      programs.push({ isReady: () => ready, getUniforms: () => queries++ })
+    },
+  }
+  const { owners } = textureAssets(
+    { sign: 'sign.ktx2' },
+    { sign: { mesh } },
+    {
+      camera,
+      renderer,
+      open: direct,
+      decode: async () => new Texture(),
+      redraw() {},
+      submit: (meshes) =>
+        prepareMeshes(renderer as unknown as WebGLRenderer, new Scene(), camera, meshes),
+    }
+  )
+  await owners.sign.preload()
+  const steps = owners.sign.resource.prepare()
+  steps.next()
+  assert.equal(steps.next().value, shadersPending)
+  assert.equal(queries, 0)
+  ready = true
+  now += 4
+  assert.deepEqual([...steps], [undefined])
+  assert.equal(queries, 1)
 })

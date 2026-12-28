@@ -8,7 +8,7 @@ import {
   type WebGLRenderer,
 } from 'three'
 import type { VisitRecorder } from '@/core/scenes/timing.js'
-import { frameBudget, runViewSlice } from '@/three/slice.js'
+import { runViewSlice, shadersPending, sleepingBudget, waitForShaders } from '@/three/slice.js'
 import { visibleMeshes } from '@/three/visibility.js'
 
 export type TextureRenderer = Pick<WebGLRenderer, 'initTexture'> & {
@@ -26,6 +26,10 @@ export function textureReady(renderer: TextureRenderer, texture: Texture) {
 
 // Stock Three initializes geometry on first draw.
 type Renderer = WebGLRenderer & TextureRenderer & { initGeometry?: (mesh: Mesh) => void }
+
+type Program = NonNullable<WebGLRenderer['info']['programs']>[number] & {
+  isReady?: () => boolean
+}
 
 type Preparation = {
   opening?: boolean
@@ -48,6 +52,14 @@ export type FirstView = Omit<Preparation, 'mirror'> & {
   compileScene?: Scene
   select?: () => void
   reflection?: (mesh: Mesh) => MirrorProjection | undefined
+}
+
+// Collect programs before yielding. The renderer reorders its list when one is
+// released and replaces the list after a lost context.
+function collectPrograms(renderer: Renderer, fresh: Program[], compile: () => void) {
+  const count = renderer.info.programs?.length ?? 0
+  compile()
+  fresh.push(...(renderer.info.programs?.slice(count) ?? []))
 }
 
 // Compile the linear shader variant without drawing or clearing the target.
@@ -111,8 +123,9 @@ export async function prepareFirstView(
   camera: Camera,
   options: FirstView = {}
 ) {
-  const checkpoint = frameBudget(options.opening ? 14 : 8)
-  for (const _ of firstViewSteps(renderer, scene, camera, options)) await checkpoint()
+  const { checkpoint, sleep } = sleepingBudget(options.opening ? 14 : 8)
+  for (const step of firstViewSteps(renderer, scene, camera, options))
+    await (step === shadersPending ? sleep(waitForShaders) : checkpoint())
 }
 
 export function* firstViewSteps(
@@ -131,7 +144,7 @@ export function* firstViewSteps(
   } finally {
     if (!options.opening) camera.layers.mask = layers
   }
-  const first = renderer.info.programs?.length ?? 0
+  const fresh: Program[] = []
   const resources = new Set(meshes)
   if (reflection) {
     for (const mesh of meshes) {
@@ -144,7 +157,9 @@ export function* firstViewSteps(
         const group = reflected ? reflected() : visibleMeshes(scene, surface.camera).visible
         const visit = options.timings?.visit
         const start = visit?.start()
-        compileMirror(renderer, compileScene, surface, group)
+        collectPrograms(renderer, fresh, () =>
+          compileMirror(renderer, compileScene, surface, group)
+        )
         visit?.record('shader', start)
         for (const child of group.children) resources.add(child as Mesh)
       } finally {
@@ -153,11 +168,12 @@ export function* firstViewSteps(
       yield
     }
   }
-  yield* submit(renderer, compileScene, camera, meshes, options, resources, first)
+  yield* submit(renderer, compileScene, camera, meshes, options, resources, fresh)
 }
 
 // Both arrival and idle work advance this iterator. A yield separates shader
-// batches, individual uploads and potentially blocking driver queries.
+// batches, individual uploads and driver queries. It yields shadersPending
+// while the driver is still linking.
 export function* prepareMeshes(
   renderer: Renderer,
   scene: Scene,
@@ -165,15 +181,7 @@ export function* prepareMeshes(
   meshes: Mesh[],
   options: Preparation = {}
 ) {
-  yield* submit(
-    renderer,
-    scene,
-    camera,
-    meshes,
-    options,
-    meshes,
-    renderer.info.programs?.length ?? 0
-  )
+  yield* submit(renderer, scene, camera, meshes, options, meshes, [])
 }
 
 function* submit(
@@ -183,16 +191,17 @@ function* submit(
   meshes: Mesh[],
   { opening, timings, mirror }: Preparation,
   resources: Iterable<Mesh>,
-  first: number
+  fresh: Program[]
 ) {
-  const programs = renderer.info.programs
   const group = new Group()
   for (let i = 0; i < meshes.length; i += 12) {
     group.children = meshes.slice(i, i + 12)
     const visit = timings?.visit
     const start = visit?.start()
-    if (mirror) compileMirror(renderer, scene, mirror(), group)
-    else renderer.compile(group, camera, scene)
+    collectPrograms(renderer, fresh, () => {
+      if (mirror) compileMirror(renderer, scene, mirror(), group)
+      else renderer.compile(group, camera, scene)
+    })
     visit?.record('shader', start)
     yield
   }
@@ -207,16 +216,83 @@ function* submit(
     visit?.record(item instanceof Texture ? 'texture' : 'buffer', start)
     yield item
   }
-  // Three resolves uniforms and attributes lazily on first use. Spread the
-  // driver queries for new programs across the same travel budget.
-  if (!opening && programs) {
-    for (const program of programs.slice(first)) {
+  if (!opening) yield* resolvePrograms(renderer, fresh, timings)
+}
+
+// Give up when no link finishes for this long. The first draw then waits for
+// the driver, so a visit is never held behind a program that never reports.
+const linkTimeout = 3000
+const pollInterval = 4
+// After a timeout, later batches skip the wait for this long at most.
+const retryAfter = 30_000
+// Programs that ran out of time, by the renderer's program list. A restored
+// context starts a new list, so its links get the full wait again.
+const timedOut = new WeakMap<Program[], { late: Program[]; retry: number }>()
+
+// Without KHR_parallel_shader_compile, Three reports every program as ready.
+// An adapter that cannot answer leaves the program to the first draw.
+function linkState(program: Program): 'ready' | 'linking' | 'unknown' {
+  if (typeof program.isReady !== 'function') return 'ready'
+  try {
+    return program.isReady() === true ? 'ready' : 'linking'
+  } catch {
+    return 'unknown'
+  }
+}
+
+// Skip the wait while the driver has yet to finish any of the programs that
+// timed out. One late link shows that it does report, only slowly.
+function skipsWait(programs: Program[]) {
+  const timeout = timedOut.get(programs)
+  if (!timeout) return false
+  const stuck = timeout.late.every(
+    (program) => programs.includes(program) && linkState(program) === 'linking'
+  )
+  if (stuck && performance.now() < timeout.retry) return true
+  timedOut.delete(programs)
+  return false
+}
+
+// Three resolves uniforms and attributes lazily on first use, which blocks
+// until the link finishes. Query finished programs one step at a time.
+function* resolvePrograms(renderer: Renderer, fresh: Program[], timings?: VisitRecorder) {
+  let waiting = fresh
+  let expires: number | undefined
+  while (waiting.length) {
+    const linking: Program[] = []
+    for (const program of waiting) {
+      // A lost context finishes nothing. The next draw after its restoration
+      // compiles again.
+      if (renderer.getContext?.()?.isContextLost?.()) return
+      // A released program leaves nothing to query.
+      const { programs } = renderer.info
+      if (!programs?.includes(program)) continue
+      const state = linkState(program)
+      if (state === 'linking') linking.push(program)
+      if (state !== 'ready') continue
+      expires = undefined
+      timedOut.delete(programs)
       const visit = timings?.visit
       const start = visit?.start()
       program.getUniforms()
       visit?.record('shader', start)
       yield
     }
+    waiting = linking
+    const { programs } = renderer.info
+    if (!waiting.length || !programs) return
+    const now = performance.now()
+    if (expires === undefined) {
+      if (skipsWait(programs)) return
+      expires = now + linkTimeout
+    }
+    if (now >= expires) {
+      timedOut.set(programs, { late: waiting, retry: now + retryAfter })
+      return
+    }
+    // Several slices can share a frame. Ask the driver only once.
+    do yield shadersPending
+    while (performance.now() < now + pollInterval)
   }
 }
 
@@ -240,10 +316,13 @@ export function withShadowMap<T>(
 export function stagedView(renderer: Pick<WebGLRenderer, 'shadowMap'>, shadows: boolean) {
   let key: string | undefined
   let steps: ReturnType<typeof firstViewSteps> | undefined
+  let linking = false
+  let worked = false
 
   function nextStep() {
     const step = steps?.next()
     if (step?.done) steps = undefined
+    linking = step?.value === shadersPending
     return step
   }
 
@@ -254,7 +333,7 @@ export function stagedView(renderer: Pick<WebGLRenderer, 'shadowMap'>, shadows: 
           steps = start()
           key = id
         }
-        if (steps) runViewSlice(nextStep)
+        worked = !!steps && (runViewSlice(nextStep) || !linking)
         return !!steps
       } catch (error) {
         clear()
@@ -270,11 +349,13 @@ export function stagedView(renderer: Pick<WebGLRenderer, 'shadowMap'>, shadows: 
     advance,
     clear,
     ready: (id: string) => key === id && !steps,
+    // Whether the last advance did anything besides wait for the driver.
+    worked: () => worked,
     async finish(id: string, start: () => ReturnType<typeof firstViewSteps>) {
-      const checkpoint = frameBudget()
+      const { checkpoint, sleep } = sleepingBudget()
       while (advance(id, start)) {
         const pending = steps
-        await checkpoint()
+        await (linking ? sleep(waitForShaders) : checkpoint())
         // Another camera or a release may have retired this iterator.
         if (steps !== pending) return
       }

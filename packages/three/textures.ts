@@ -3,6 +3,7 @@ import { visitAsset } from '@/core/travel/assets.js'
 import type { Open, Use } from '@/core/travel/network.js'
 import type { AreaPlan } from '@/three/area.js'
 import { type TextureRenderer, textureReady } from '@/three/gpu.js'
+import type { PreparationStep } from '@/three/slice.js'
 import { viewFrustum } from '@/three/visibility.js'
 
 type Mapped = Material & { map: Texture | null }
@@ -21,7 +22,7 @@ type Options = {
   decode: Use<Texture>
   redraw: () => void
   anisotropy?: number
-  submit?: (meshes: Mesh[]) => Generator<Mesh | Texture | undefined, void>
+  submit?: (meshes: Mesh[]) => Generator<PreparationStep, void>
 }
 
 function attach(url: string, target: TextureAttachment, options: Options) {

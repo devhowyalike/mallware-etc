@@ -122,6 +122,31 @@ Standard Three.js uploads buffers on the first draw. For custom submission,
 `meshUploads(meshes)` yields meshes and deduplicates loaded maps and texture
 uniforms. It skips depth and render target textures.
 
+Reading a program's uniforms blocks until its link finishes. The iterators
+yield `shadersPending` while the driver reports unfinished links. Staged
+views, sections and areas then return on a later frame. Idle work lends the
+frame to another section in the meantime. After three seconds without a
+finished link, preparation leaves the rest to the first draw, which can
+stall. Later batches skip the wait for up to 30 seconds, or until the driver
+reports a link again.
+Without `KHR_parallel_shader_compile`, or with a custom renderer whose
+programs have no `isReady()`, uniform queries can still block.
+
+Never drain these iterators in a synchronous loop. If you advance one
+yourself, sleep before continuing from `shadersPending`:
+
+```ts
+import { frameBudget, prepareMeshes, shadersPending } from 'mallware-etc/three'
+
+const checkpoint = frameBudget()
+const sleep = () => new Promise<void>((resolve) => setTimeout(resolve, 8))
+for (const step of prepareMeshes(renderer, scene, camera, meshes))
+  await (step === shadersPending ? sleep() : checkpoint())
+```
+
+An iterator of your own that yields `shadersPending` must also give up
+eventually. Areas and staged views wait for as long as it asks.
+
 Pass `timings` to record work in the current visit. Use `opening: true` to
 defer uniform queries to the first draw. In `firstViewSteps` this also
 retains the selected camera layers.
