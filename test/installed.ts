@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -23,6 +31,7 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     JSON.parse(result.toString())
   )
   const documents = ['package.json', 'README.md', 'docs/mallware-etc.svg', 'LICENSE', 'NOTICE']
+  if (existsSync('CHANGELOG.md')) documents.push('CHANGELOG.md')
   assert.deepEqual(
     pkg.files
       .map(({ path }) => path)

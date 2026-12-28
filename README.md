@@ -84,10 +84,10 @@ Call `view.draw()` on the returned view in your frame loop. To walk forward half
 
 ## Develop and verify
 
-- `npm run build` writes JavaScript modules, declarations and Svelte components to `dist/`. The archive contains the library, manifest, README with its logo, license and notice.
+- `npm run build` writes JavaScript modules, declarations and Svelte components to `dist/`. The archive contains the library, manifest, README with its logo, license, notice and any generated changelog.
 - `npm run build:starter` writes the independent demo to `apps/starter/dist/`.
 - `npm run verify` checks formatting, types, both builds, unit tests, Chrome interactions and installation of the packed library in a temporary project. Install Google Chrome for the browser tests. Set `CI=true` to use SwiftShader.
 
 In this checkout `@/core`, `@/three` and `@/svelte` resolve to the library sources. `@/starter/` belongs to the demo. The package build rewrites internal imports to relative paths. Consumers need no project aliases.
 
-See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and attribution.
+See [Releasing Mallware Etc.](RELEASING.md) for the version policy and release process. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and attribution.

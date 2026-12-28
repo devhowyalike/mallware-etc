@@ -13,6 +13,7 @@
   "files": [
     "dist",
     "docs/mallware-etc.svg",
+    "CHANGELOG.md",
     "NOTICE"
   ],
   "sideEffects": false,
