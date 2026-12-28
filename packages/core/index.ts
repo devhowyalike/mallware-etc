@@ -38,6 +38,12 @@ export {
   type Point,
   type Volume,
 } from '@/core/spatial/coordinates.js'
+export {
+  createDirection,
+  facesDirection,
+  facingTarget,
+  viewDirection,
+} from '@/core/spatial/direction.js'
 export { defineFloor, stairFlight } from '@/core/spatial/floors.js'
 export {
   createSpatial,

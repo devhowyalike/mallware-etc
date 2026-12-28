@@ -118,3 +118,17 @@ second argument to `load` can validate the texture before caching succeeds.
 The result contains the build's `value` and a `decode` function for later
 assets. The latter reuses downloaded transcoder bytes with a fresh worker
 and releases temporary URLs on success or failure.
+
+## Target and inspect objects
+
+Use `volumeBox` to turn a spatial volume into a Three.js box. Pass a
+`DestinationSelector` the current pose, eligible areas, target boxes or
+directions and blocking boxes. Exact hits take priority. Pass the previous
+selection as `facing` for retention during assisted approaches. Query
+`eligible(id)` after selection to decide whether to extend a prompt.
+
+For direct interaction, use `pickIntersection` or `pickVisibleMesh` with
+normalized device coordinates. Call `setupFocus(player, camera)` once,
+then `focusOn(point, width)` to inspect an object. Advance with elapsed
+seconds, an interruption flag and the reduced-motion preference. Update
+the camera from the player pose when the method returns true.

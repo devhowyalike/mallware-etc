@@ -1,5 +1,6 @@
 export { type AreaPlan, type AreaResource, areaPreparation } from '@/three/area.js'
 export { fitWidth, setCameraPose } from '@/three/camera.js'
+export { pickIntersection, pickVisibleMesh, setupFocus } from '@/three/focus.js'
 export {
   type FirstView,
   firstViewSteps,
@@ -19,6 +20,7 @@ export { AdaptiveQuality, drawingRatio } from '@/three/quality.js'
 export { createRenderer } from '@/three/renderer.js'
 export { restrictMirror } from '@/three/restrict-mirror.js'
 export { frameBudget, runViewSlice } from '@/three/slice.js'
+export { DestinationSelector, type DestinationTarget, volumeBox } from '@/three/targeting.js'
 export { type TextureAttachment, textureAssets } from '@/three/textures.js'
 export { createView } from '@/three/view.js'
 export { canvasY, frameViewport, viewportY } from '@/three/viewport.js'
