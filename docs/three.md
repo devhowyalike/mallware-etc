@@ -132,3 +132,19 @@ normalized device coordinates. Call `setupFocus(player, camera)` once,
 then `focusOn(point, width)` to inspect an object. Advance with elapsed
 seconds, an interruption flag and the reduced-motion preference. Update
 the camera from the player pose when the method returns true.
+
+## Visibility and mirror targets
+
+`solidFaces` takes vertical faces along the positive X or Z axis. A face
+specifies its depth, left and right edges on the other axis, bottom and
+top. The returned predicate keeps boxes that cross an edge. Use `through`
+for openings and `projectedBounds` for custom sight lines.
+
+Create `mirrorPasses(scene, viewer, options)` and register a reflector,
+visibility predicate, room key and world-space pane boxes with `add`.
+Call `before(camera)` in the scene's before-render callback. Use `select`
+to update viewer layers and enable the pass, `refresh` to schedule updates,
+and `prepare` and `restore` for reflection-specific instance selection.
+Call the same restore callback after rendering if it mutates the scene.
+Use `reflected` for first-view selection, `setScale` for target resolution
+and `release` to free the target allocations.
