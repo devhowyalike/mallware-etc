@@ -122,12 +122,18 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
       place, network: createNetwork(),
       sections: {main: {jobs: () => [], ready: () => true, async prepare() {}}},
       hold: () => false,
+      idle: { prepare: (download, revealing) => download && !revealing },
+      approaching: () => ['hall'] as const,
       update(seconds) { seconds.toFixed() },
       frame(now, seconds, elapsedMs) { [now, seconds, elapsedMs].map(value => value.toFixed()) },
       resize() {},
       redraw() {}
     })
     session.resize()
+    session.idle('1975', 'hall')
+    session.approach('1975', true)
+    // @ts-expect-error Only registered locations can originate idle work.
+    session.idle('1975', 'cellar')
     session.travel.plan('hall', '1999')
     session.dispose()
     place.arrival('hall', '1999')

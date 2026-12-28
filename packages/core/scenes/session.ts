@@ -1,5 +1,7 @@
+import { runIdleFrame } from '@/core/loading/idle.js'
 import type { Place } from '@/core/place.js'
 import { layoutTransition } from '@/core/scenes/layout.js'
+import type { Origin } from '@/core/scenes/queue.js'
 import { createTravel, type TravelOptions } from '@/core/travel/agent.js'
 import { browserConnection } from '@/core/travel/network.js'
 
@@ -14,6 +16,8 @@ export function createWalkthroughSession<
   update,
   hold,
   resize,
+  idle,
+  approaching,
   maxDeltaSeconds = 0.1,
   continuous = false,
   redraw,
@@ -24,6 +28,11 @@ export function createWalkthroughSession<
   update?(seconds: number, now: number): void
   hold?(): boolean
   resize?(): void
+  idle?: {
+    eligible?(): boolean
+    prepare?(download: boolean, revealing: boolean): boolean
+  }
+  approaching?(): readonly NoInfer<Id>[]
   maxDeltaSeconds?: number
   continuous?: boolean
   redraw?: () => void
@@ -75,6 +84,38 @@ export function createWalkthroughSession<
   function start(now = performance.now()) {
     if (pending === undefined) draw(now)
   }
+  // Give the current scene first use of a still frame. During a reveal,
+  // spend any spare time locally and leave neighboring scenes alone.
+  const reveal = (download: boolean) => idle?.prepare?.(download, true) ?? false
+  function prepareIdle(year: Year, from: Origin<Id> | undefined, revealing = false) {
+    const { network } = options
+    if (
+      signal.aborted ||
+      layout.pending ||
+      network.visiting ||
+      globalThis.document?.hidden ||
+      hold?.() ||
+      idle?.eligible?.() === false
+    )
+      return
+    if (idle?.prepare && from !== 'welcome') {
+      const download = network.allowed('idle')
+      if (revealing) return runIdleFrame(reveal, download, true)
+      if (idle.prepare(download, false)) return
+    }
+    if (!revealing && from !== undefined) travel.idle(year, from)
+  }
+
+  let lastYear: Year | undefined
+  let lastEntering = false
+  const none = [] as const
+  function approach(year: Year, changed: boolean, entering = travel.state.loading) {
+    if (!approaching || signal.aborted) return
+    if (!changed && entering === lastEntering && year === lastYear) return
+    lastYear = year
+    lastEntering = entering
+    travel.consider('approach', entering ? none : approaching(), year, 'approach')
+  }
   function dispose() {
     if (signal.aborted) return
     controller.abort()
@@ -82,5 +123,15 @@ export function createWalkthroughSession<
     layout.cancel()
     travel.dispose()
   }
-  return { travel, layout, start, invalidate, resize: requestResize, dispose, signal }
+  return {
+    travel,
+    layout,
+    start,
+    invalidate,
+    resize: requestResize,
+    idle: prepareIdle,
+    approach,
+    dispose,
+    signal,
+  }
 }

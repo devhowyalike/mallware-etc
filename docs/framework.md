@@ -198,6 +198,27 @@ listeners tied to this lifetime. The host owns the renderer and scenes.
 The managed `createWalkthrough` in `mallware-etc/three` uses this same
 session internally and creates the view and supplies its frame callback.
 
+### Spend idle frames and suggest destinations
+
+Call `session.idle(year, location)` on frames where the scene can do
+background work. `idle.eligible()` can veto a frame during movement or a
+redraw. The session already excludes hidden pages, active network visits,
+held frames and layout changes. For the opening menu pass `'welcome'` as
+the location to prepare nearby sections without touching the current one.
+
+Supply `idle.prepare(download, revealing)` for work in the active scene.
+Honor `download` when starting a request. Cached work can still run on a
+restricted connection. Return true after spending a slice, or false to
+give nearby sections a turn. During an arrival fade, call
+`session.idle(year, location, true)` to spend the bounded reveal allowance
+locally and leave nearby sections alone.
+
+Supply `approaching()` to identify likely destinations from the current
+pose. Call `session.approach(year, poseChanged, entering)` each walking
+frame. The session refreshes the suggestion on pose and year changes,
+withdraws it during travel and refreshes it when travel ends. Omit
+`entering` when the travel agent's loading state covers the transition.
+
 ### Building a shared scene
 
 Use `sceneJobs(code, files())` for a module and its required downloads.
