@@ -2,9 +2,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   constructionBudget,
+  createNetwork,
   idleConstruction,
   layoutTransition,
   lazySection,
+  sceneConstruction,
+  sceneJobs,
   sceneLayout,
 } from '@/core'
 
@@ -62,4 +65,45 @@ test('a superseded layout cannot release a pending first frame', async () => {
   await last
   assert.equal(redraws, 1)
   assert.ok(!transition.pending)
+})
+
+test('idle decoding waits for resident files and retries a fallback only on a visit', async () => {
+  const network = createNetwork()
+  const code = { key: 'code:studio', run: async () => ({ name: 'studio' }) }
+  const files = () => ['floor']
+  const jobs = () => sceneJobs(code, files())
+  let attempts = 0
+  const construction = sceneConstruction({
+    network,
+    code,
+    files,
+    name: 'studio',
+    async decode(module, open) {
+      attempts++
+      if (attempts === 1) await open('fallback', async () => true)
+      return module.name
+    },
+    async build(_, name) {
+      return { name }
+    },
+  })
+  const { section, load, getScene } = lazySection(jobs, construction.build)
+  const idle = construction.attach(section, load)
+  await network.need(code.key, code.run)
+  assert.equal(idle(), false)
+  await network.need('floor', async () => new Blob())
+  assert.equal(idle(), true)
+  await assert.rejects(load(), /Missing idle asset/)
+  assert.equal(network.state('fallback'), undefined)
+  assert.equal(network.state('floor'), 'done')
+  assert.equal(idle(), false)
+  section.beginDecode!()
+  section.beginDecode!()
+  await Promise.all([section.prepare('summer'), section.prepare('summer')])
+  assert.equal(attempts, 2)
+  assert.deepEqual(getScene(), { name: 'studio' })
+  assert.equal(network.state('floor'), undefined)
+  assert.equal(network.state(code.key), undefined)
+  section.beginDecode!()
+  assert.equal(idle(), false)
 })

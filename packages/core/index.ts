@@ -18,6 +18,7 @@ export {
   runSlices,
 } from '@/core/loading/construction.js'
 export { type IdleJob, idleScheduler, runIdleFrame } from '@/core/loading/idle.js'
+export { sceneConstruction, sceneJobs } from '@/core/loading/scene.js'
 export { settleAll, sharedByKey, sharedLoad } from '@/core/loading/shared-load.js'
 export {
   type Bounds,

@@ -184,3 +184,13 @@ listeners tied to this lifetime. The host owns the renderer and scenes.
 
 The managed `createWalkthrough` in `mallware-etc/three` uses this same
 session internally and creates the view and supplies its frame callback.
+
+### Building a shared scene
+
+Use `sceneJobs(code, files())` for a module and its required downloads.
+Create `sceneConstruction` with the same code and files, a network, a name
+for timings, and your decode and build functions. Pass its `build` to
+`lazySection` and call `construction.attach(section, load)` once. The
+returned function advances idle work. Visits promote a parked build and
+share any early decode. Only successful construction releases the files.
+Use a separate construction per persistent scene.
