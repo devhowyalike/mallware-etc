@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/devhowyalike/mallware-etc/compare/0.3.0...0.4.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **three:** prepareMeshes and firstViewSteps can yield shadersPending. Apps that advance these iterators must sleep before continuing from it and never drain them in a synchronous loop. Submit callbacks and custom steps can use the exported PreparationStep type. runViewSlice and an idle section preload return false when they only waited for links, so check readiness instead of treating false as completion.
+
+### Bug Fixes
+
+* **three:** wait for shader links without blocking frames ([fb07637](https://github.com/devhowyalike/mallware-etc/commit/fb076375bfbaaa747fd23cc471d083698adcfce7))
+
 ## [0.3.0](https://github.com/devhowyalike/mallware-etc/compare/0.2.0...0.3.0) (2026-12-28)
 
 
