@@ -96,10 +96,10 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     import { shaders } from 'mallware-etc/build'
     assert.equal(await shaders.transform('const s = \`void main() {// test\\n}\`','/src/widget.ts'),'const s = \`void main() {\\n}\`')
     import { PerspectiveCamera, Frustum } from 'three'
-    import { firstViewSteps, prepareMeshes, stagedView, prepareFirstView, meshUploads, areaPreparation, textureAssets, GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
+    import { firstViewSteps, prepareMeshes, stagedSection, stagedView, prepareFirstView, meshUploads, areaPreparation, textureAssets, GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
     import { GraphicsStartupError as StartupError } from 'mallware-etc/three/graphics-error'
     assert.equal(GraphicsStartupError, StartupError)
-    for (const operation of [firstViewSteps, prepareMeshes, stagedView, prepareFirstView, meshUploads])
+    for (const operation of [firstViewSteps, prepareMeshes, stagedSection, stagedView, prepareFirstView, meshUploads])
       assert.equal(typeof operation, 'function')
     assert.equal(typeof areaPreparation, 'function')
     assert.equal(typeof textureAssets, 'function')
@@ -109,7 +109,8 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     join(cwd, 'app.ts'),
     `
     import { createCalendar, definePlace } from 'mallware-etc/core'
-    import { createWalkthrough } from 'mallware-etc/three'
+    import { createWalkthrough, firstViewSteps, stagedSection } from 'mallware-etc/three'
+    import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
     import { HistoryDialog, StatsPanel, Joystick, createHint, promptGrace } from 'mallware-etc/svelte'
     import { createWalkthroughSession, createNetwork, createAudioLoop, storedPreference, pointerControls, FrameLog, sceneLayout, sceneConstruction, sceneJobs, constructionBudget } from 'mallware-etc/core'
     import { instanceBatch, materialBatches, shaderPair, withShadowMap, rendererStats, ktx2Batch, setupFocus, DestinationSelector, mirrorPasses, solidFaces, traceRender } from 'mallware-etc/three'
@@ -118,9 +119,25 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
       start: 'hall',
       locations: { hall: { years: ['1975'], label: 'Hall', section: 'main' } }
     })
+    const network = createNetwork()
+    const renderer = new WebGLRenderer()
+    const hall = stagedSection({
+      network, renderer,
+      job: {key: 'gallery', run: async () => ({ label: 'Gallery' })},
+      key: (year: '1975' | '1999') => year,
+      async build({ label }) {
+        const scene = new Scene()
+        scene.name = label
+        return scene
+      },
+      preview: scene => firstViewSteps(renderer, scene, new PerspectiveCamera())
+    })
+    hall.prepareView('1975')
+    // @ts-expect-error The preview only accepts the gallery's layouts.
+    hall.prepareView('2000')
     const session = createWalkthroughSession({
-      place, network: createNetwork(),
-      sections: {main: {jobs: () => [], ready: () => true, async prepare() {}}},
+      place, network,
+      sections: {main: hall.section},
       hold: () => false,
       idle: { prepare: (download, revealing) => download && !revealing },
       approaching: () => ['hall'] as const,

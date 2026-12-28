@@ -8,7 +8,7 @@ import { type Origin, preparationQueue, type Routes } from '@/core/scenes/queue.
 import type { Entry } from '@/core/scenes/timing.js'
 import type { Network, Priority, Run } from '@/core/travel/network.js'
 
-export type Job = { key: string; run: Run<unknown>; skipApproach?: boolean }
+export type Job<T = unknown> = { key: string; run: Run<T>; skipApproach?: boolean }
 
 export type TravelState<LocationId> = {
   current: LocationId

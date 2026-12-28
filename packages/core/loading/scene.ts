@@ -1,8 +1,8 @@
 import { constructionBudget, idleConstruction } from '@/core/loading/construction.js'
 import type { Section } from '@/core/scenes/builder.js'
-import { download, fileSource, type Network, type Open, type Run } from '@/core/travel/network.js'
+import type { Job } from '@/core/travel/agent.js'
+import { download, fileSource, type Network, type Open } from '@/core/travel/network.js'
 
-type ModuleJob<M> = { key: string; run: Run<M>; skipApproach?: boolean }
 type Checkpoint = () => Promise<void>
 
 class MissingIdleAsset extends Error {
@@ -11,7 +11,7 @@ class MissingIdleAsset extends Error {
   }
 }
 
-export function sceneJobs<M>(code: ModuleJob<M>, files: readonly string[]) {
+export function sceneJobs<M>(code: Job<M>, files: readonly string[]) {
   return [code, ...files.map((url) => ({ key: url, run: download(url) }))]
 }
 
@@ -27,7 +27,7 @@ export function sceneConstruction<M, R, T>({
   moduleReady,
 }: {
   network: Network
-  code: ModuleJob<M>
+  code: Job<M>
   files: () => readonly string[]
   name: string
   decode: (module: M, source: Open, checkpoint: Checkpoint) => Promise<R>

@@ -92,8 +92,22 @@ await preview.finish('gallery', start)
 
 Use a key that identifies the camera and layout. Changing the key replaces
 pending work. Call `clear()` when the same key needs fresh preparation.
+A waiting `finish()` stops when the preview is replaced or cleared.
 The second argument to `stagedView` enables or disables shadows for each
 slice. The renderer returns to its previous setting between slices.
+
+For a section built from one download job, `stagedSection` manages the
+construction budget and the preview together. Register its `section` with
+the travel agent. Supply a job owned by this section, a `build(resources,
+checkpoint)` function and a `preview(scene, year)` iterator. Use a separate
+camera for the preview. Include its pose, aspect and layout in `key(year)`.
+Pass `shadows` when the first view needs a different setting.
+
+Idle work starts only after the job finishes. An arrival resumes the same
+build and releases the job's cached result after successful construction.
+After placement, call `prepareView(year)` to finish the preview. A release
+clears the preview and calls `release(scene)` while retaining the built
+scene. Use `getScene()` to read it without starting a download.
 
 For a known mesh list, use `prepareMeshes(renderer, scene, camera, meshes)`
 as the iterator for an area or texture attachment. It compiles batches,
