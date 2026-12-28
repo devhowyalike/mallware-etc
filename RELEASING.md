@@ -8,6 +8,8 @@ The core, Three.js and Svelte entry points share one version. See [GitHub Releas
 2. Check that the version in `chore(release): prepare <version>` matches the changelog and package files. Review the release notes and checks. If GitHub asks for permission to run checks on the bot's PR, choose **Approve and run workflows**.
 3. Leave the PR open to collect more changes. Merge it when you're ready to publish. Once verification passes on `main`, Release Please tags the merge with the version number and creates the GitHub release.
 
+If the merge message repeats a commit from the same PR, the [release notes filter](tools/release-notes/commits.ts) keeps the original commit link. Distinct entries and release notes unique to the merge are preserved.
+
 ## Publish to npm
 
 Publishing to npm is a separate maintainer action. A GitHub release alone does not put a package on the registry.
