@@ -66,7 +66,7 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     readFileSync(join(installed, 'CHANGELOG.md'), 'utf8'),
     readFileSync('CHANGELOG.md', 'utf8')
   )
-  for (const peer of ['three', '@types/three', 'svelte']) {
+  for (const peer of ['three', '@types/three', 'svelte', 'typescript']) {
     assert.ok(manifest.peerDependencies[peer])
     assert.equal(manifest.peerDependenciesMeta[peer].optional, true)
     assert.equal(manifest.dependencies?.[peer], undefined)
@@ -89,14 +89,18 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
 
   // Supply just the locked peers. No registry or sibling project is needed.
   mkdirSync(join(cwd, 'node_modules/@types'))
-  for (const name of ['three', '@types/three', 'svelte'])
+  for (const name of ['three', '@types/three', 'svelte', 'typescript'])
     symlinkSync(resolve('node_modules', name), join(cwd, 'node_modules', name), 'junction')
   run(`
     import assert from 'node:assert/strict'
+    import { shaders } from 'mallware-etc/build'
+    assert.equal(await shaders.transform('const s = \`void main() {// test\\n}\`','/src/widget.ts'),'const s = \`void main() {\\n}\`')
     import { PerspectiveCamera, Frustum } from 'three'
-    import { areaPreparation, textureAssets, GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
+    import { firstViewSteps, prepareMeshes, stagedSection, stagedView, prepareFirstView, meshUploads, areaPreparation, textureAssets, GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
     import { GraphicsStartupError as StartupError } from 'mallware-etc/three/graphics-error'
     assert.equal(GraphicsStartupError, StartupError)
+    for (const operation of [firstViewSteps, prepareMeshes, stagedSection, stagedView, prepareFirstView, meshUploads])
+      assert.equal(typeof operation, 'function')
     assert.equal(typeof areaPreparation, 'function')
     assert.equal(typeof textureAssets, 'function')
     assert.ok(viewFrustum(new PerspectiveCamera()) instanceof Frustum)
@@ -105,13 +109,52 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     join(cwd, 'app.ts'),
     `
     import { createCalendar, definePlace } from 'mallware-etc/core'
-    import { createWalkthrough } from 'mallware-etc/three'
-    import { HistoryDialog } from 'mallware-etc/svelte'
+    import { createWalkthrough, firstViewSteps, stagedSection } from 'mallware-etc/three'
+    import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
+    import { HistoryDialog, StatsPanel, Joystick, createHint, promptGrace } from 'mallware-etc/svelte'
+    import { createWalkthroughSession, createNetwork, createAudioLoop, storedPreference, pointerControls, FrameLog, sceneLayout, sceneConstruction, sceneJobs, constructionBudget } from 'mallware-etc/core'
+    import { instanceBatch, materialBatches, shaderPair, withShadowMap, rendererStats, ktx2Batch, setupFocus, DestinationSelector, mirrorPasses, solidFaces, traceRender } from 'mallware-etc/three'
+    declare const controls: ReturnType<typeof pointerControls>
+    controls.clearHover()
     const place = definePlace({
       calendar: createCalendar(['1975', '1999']),
       start: 'hall',
       locations: { hall: { years: ['1975'], label: 'Hall', section: 'main' } }
     })
+    const network = createNetwork()
+    const renderer = new WebGLRenderer()
+    const hall = stagedSection({
+      network, renderer,
+      job: {key: 'gallery', run: async () => ({ label: 'Gallery' })},
+      key: (year: '1975' | '1999') => year,
+      async build({ label }) {
+        const scene = new Scene()
+        scene.name = label
+        return scene
+      },
+      preview: scene => firstViewSteps(renderer, scene, new PerspectiveCamera())
+    })
+    hall.prepareView('1975')
+    // @ts-expect-error The preview only accepts the gallery's layouts.
+    hall.prepareView('2000')
+    const session = createWalkthroughSession({
+      place, network,
+      sections: {main: hall.section},
+      hold: () => false,
+      idle: { prepare: (download, revealing) => download && !revealing },
+      approaching: () => ['hall'] as const,
+      update(seconds) { seconds.toFixed() },
+      frame(now, seconds, elapsedMs) { [now, seconds, elapsedMs].map(value => value.toFixed()) },
+      resize() {},
+      redraw() {}
+    })
+    session.resize()
+    session.idle('1975', 'hall')
+    session.approach('1975', true)
+    // @ts-expect-error Only registered locations can originate idle work.
+    session.idle('1975', 'cellar')
+    session.travel.plan('hall', '1999')
+    session.dispose()
     place.arrival('hall', '1999')
     // @ts-expect-error Destinations remain literal after declaration generation.
     place.arrival('unknown', '1975')
@@ -165,7 +208,10 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     join(cwd, 'entry.js'),
     `
     import { render } from 'svelte/server'
-    import { HistoryDialog } from 'mallware-etc/svelte'
+    import { HistoryDialog, Joystick } from 'mallware-etc/svelte'
+    export const joystick = render(Joystick, {
+      props: { label: 'Move through gallery', stick: { x: 0, y: 0, pointer: null } }
+    }).body
     export const html = render(HistoryDialog, { props: { title: 'Hall', paragraphs: ['Welcome'] } }).body
   `
   )
@@ -178,7 +224,8 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     ssr: { noExternal: ['mallware-etc'] },
   })
   try {
-    const { html } = await server.ssrLoadModule('/entry.js')
+    const { html, joystick } = await server.ssrLoadModule('/entry.js')
+    assert.match(joystick, /aria-label="Move through gallery"/)
     assert.match(html, /<h2[^>]*>Hall<\/h2>/)
     assert.match(html, /<p>Welcome<\/p>/)
   } finally {

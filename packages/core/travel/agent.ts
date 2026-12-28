@@ -8,7 +8,7 @@ import { type Origin, preparationQueue, type Routes } from '@/core/scenes/queue.
 import type { Entry } from '@/core/scenes/timing.js'
 import type { Network, Priority, Run } from '@/core/travel/network.js'
 
-export type Job = { key: string; run: Run<unknown>; skipApproach?: boolean }
+export type Job<T = unknown> = { key: string; run: Run<T>; skipApproach?: boolean }
 
 export type TravelState<LocationId> = {
   current: LocationId
@@ -21,6 +21,20 @@ export type TravelState<LocationId> = {
 
 // Thrown when a newer visit replaced this one before it finished.
 export class SupersededVisit extends Error {}
+
+export type TravelOptions<
+  LocationId extends string,
+  Year extends string,
+  SectionId extends string,
+> = {
+  network: Network
+  sections: Record<SectionId, SceneSection<LocationId, Year>>
+  isActive?: (destination: LocationId, year: Year) => boolean
+  // Low-priority downloads may begin once the initial files are available.
+  backgroundJobs?: () => Job[]
+  current?: LocationId
+  routes?: Routes<LocationId>
+}
 
 export function createTravel<
   LocationId extends string,
@@ -36,15 +50,7 @@ export function createTravel<
     backgroundJobs,
     current = place.start,
     routes,
-  }: {
-    network: Network
-    sections: Record<SectionId, Section>
-    isActive?: (destination: LocationId, year: Year) => boolean
-    // Low-priority downloads may begin once the initial files are available.
-    backgroundJobs?: () => Job[]
-    current?: LocationId
-    routes?: Routes<LocationId>
-  }) {
+  }: TravelOptions<LocationId, Year, SectionId>) {
     const builder = sceneBuilder(place, sections)
     const queue = routes && preparationQueue(place, routes, sections, builder.preload)
     const state: TravelState<LocationId> = {

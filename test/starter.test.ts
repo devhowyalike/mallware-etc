@@ -341,6 +341,15 @@ test('the starter development page uses the same rendered controls without rewri
 
 const browserFixture = `/@fs/${resolve('test/starter-browser.ts')}`
 
+test('stock Three.js spends upload slices only on new, changed or disposed textures', async (t) => {
+  const page = await developmentStarter(t)
+  const slices = await page.evaluate(async (path) => {
+    const example = (await import(path)) as typeof import('./starter-browser.ts')
+    return example.textureSlices()
+  }, browserFixture)
+  assert.deepEqual(slices, { cold: 1, warm: 0, changed: 1, disposed: 1, reused: 0 })
+})
+
 test('one place can run on separate canvases, recover a failed year and retire during a visit', {
   timeout: 30000,
 }, async (t) => {

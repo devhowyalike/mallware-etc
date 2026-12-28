@@ -98,3 +98,11 @@ test('cardinal views stay exactly still when a wall blocks forward motion', () =
     assert.ok(Math.hypot(player.x, player.z) > 0)
   }
 })
+
+test('round visitor bounds allow tangency at a wall and clear the corner diagonally', () => {
+  const wall = [bounds(1, 2, 2, 4)]
+  assert.ok(!blocked(2.5, 2, 0.5, wall))
+  assert.ok(blocked(2.49, 2, 0.5, wall))
+  assert.ok(!blocked(2.4, 4.4, 0.5, wall))
+  assert.ok(blocked(2.3, 4.3, 0.5, wall))
+})

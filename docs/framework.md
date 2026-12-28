@@ -122,3 +122,118 @@ job and resolve after binding the result. Keep a fallback visible on failure.
 `ready()` reports success. Call `beginVisit()` at the next visit to allow a
 retry. Pending requests and successful results survive this call. Use a
 separate owner per mounted scene.
+
+## Prepare a scene across frames
+
+Use `lazySection` to share one build between idle work and a visit.
+Pass `constructionBudget().checkpoint` to interruptible builders. Keep
+the budget instance to advance parked work with `idleConstruction` and
+call `promote()` when a visitor needs the scene. Use `runSlices` for
+iterators with explicit checkpoints.
+
+Use `sceneLayout` to track the applied year and asset profile and retry
+preparation if the profile changes mid-load. For a live change, create
+`layoutTransition(redraw)` once. Its `change` method runs optional
+construction steps, applies the layout and awaits first-view preparation.
+Check `pending` before drawing and call `cancel()` when navigation takes
+over. Pass the current-request predicate to asynchronous preparation.
+
+## Sound and diagnostics
+
+`createAudioLoop` from `mallware-etc/core` takes an audio context, output,
+a promise for a decoded buffer and fade settings. Call the returned function
+with a gain level. Set `crossfade` in seconds to blend the loop boundary
+in place on a dedicated buffer. Use `stopAfter` to stop silent playback.
+Call `dispose()` when the loop is no longer needed.
+
+For optional diagnostics, `refreshInterval` estimates the display cadence,
+`summarizeFrames` reports dropped frames and `ProgramStats` tracks new
+program objects. Supply a pose and year label resolver to `FrameLog` for
+CSV recording. `traceRender` from `mallware-etc/three` observes first
+draws and uploads during recording. Call its cleanup function when done.
+
+## Supply a custom frame loop
+
+For an existing renderer or a place with several scenes, use
+`createWalkthroughSession` with a frame callback and prepared sections.
+This form leaves camera placement, input bindings and drawing to the host.
+
+```ts
+import { createNetwork, createWalkthroughSession } from 'mallware-etc/core'
+
+const session = createWalkthroughSession({
+  place,
+  network: createNetwork(),
+  sections,
+  continuous: true,
+  hold: () => placingVisitor,
+  update: seconds => updateControls(seconds),
+  resize: () => resizeViewport(),
+  frame: () => drawScene()
+})
+window.addEventListener('resize', session.resize, { signal: session.signal })
+session.start()
+```
+
+Start after the initial resources are ready. The session draws once
+synchronously. With `continuous` off, call `invalidate()` for later frames.
+Use `session.travel` to plan visits and `session.layout` to prepare live
+changes. Supply `redraw` if your renderer tracks its own dirty flag.
+`update(seconds, now)` runs before drawing, even while a layout change
+holds the last frame. Return true from `hold` to suspend both callbacks
+during placement. If input starts a visit, its hold takes effect before
+that frame's resize and draw. The clock advances while held, so movement resumes
+without catching up. The first delta is zero. `maxDeltaSeconds` limits
+motion steps to 0.1 seconds by default. `frame(now, seconds, elapsedMs)`
+also receives the raw frame interval for diagnostics and adaptive quality.
+
+Call `session.resize()` when the viewport changes. During a hold or
+layout change the session defers the resize until drawing resumes.
+Read the current dimensions inside the callback. For on-demand rendering,
+invalidate when the hold ends.
+
+`dispose()` cancels the scheduled frame, disconnects network listeners
+and retires travel and layout work. Use `session.signal` for other
+listeners tied to this lifetime. The host owns the renderer and scenes.
+
+The managed `createWalkthrough` in `mallware-etc/three` creates the view
+and supplies its frame callback to this same session.
+
+### Spend idle frames and suggest destinations
+
+Call `session.idle(year, location)` on frames where the scene can do
+background work. `idle.eligible()` can veto a frame during movement or a
+redraw. The session already excludes hidden pages, active network visits,
+held frames and layout changes. For the opening menu pass `'welcome'` as
+the location to prepare nearby sections without touching the current one.
+
+Supply `idle.prepare(download, revealing)` for work in the active scene.
+Honor `download` when starting a request. Cached work can still run on a
+restricted connection. Return true after spending a slice, or false to
+give nearby sections a turn. During an arrival fade, call
+`session.idle(year, location, true)` to spend the bounded reveal allowance
+locally and leave nearby sections alone.
+
+Supply `approaching()` to identify likely destinations from the current
+pose. Call `session.approach(year, poseChanged, entering)` each walking
+frame. The session refreshes the suggestion on pose and year changes,
+withdraws it during travel and refreshes it when travel ends. Omit
+`entering` when the travel agent's loading state covers the transition.
+
+### Building a shared scene
+
+For a self-contained section with one download job and a separate preview
+camera, use [`stagedSection`](three.md#prepare-a-view-before-its-first-draw). It shares the
+build and GPU work between idle preparation and arrival.
+
+Use `sceneJobs(code, files())` for a module and its required downloads.
+Create `sceneConstruction` with the same code and files, a network, a name
+for timings, and your decode and build functions. Pass its `build` to
+`lazySection` and call `construction.attach(section, load)` once. The
+returned function advances idle work. Visits promote a parked build and
+share any early decode. If an idle decoder needed an unfetched fallback
+and failed while a visit joined it, the visit retries once with downloads
+enabled. Other failures still reach the caller. Only successful construction
+releases the files. Use a separate construction per section. When a
+`lazySection` disposes its scene, the next build gets a fresh idle budget.
+Releasing a preview alone keeps the built scene ready.

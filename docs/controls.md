@@ -22,3 +22,45 @@ GET BUSY uses [server rendering](../apps/starter/entry-server.ts) to put its ini
 The components leave styling to each app. GET BUSY has a [separate stylesheet](../apps/starter/style.css).
 
 Run `node --import tsx --test test/starter.test.ts` to exercise the production page, its markup before JavaScript runs and the development server.
+
+## Pointer movement and hints
+
+Use `pointerControls` from `mallware-etc/core` with a canvas, hit testing
+and action callbacks. Set drag and pointer lock sensitivity independently.
+Hover checks use the latest mouse position once per frame. Read coordinates
+from the event in `targetAt`. Taps and drags are handled immediately.
+Call `reset()` when input is interrupted and `dispose()` on unmount.
+
+Bind a reactive stick to `Joystick` so the component can update its axes and
+reset the pointer on release or cancellation. The movement loop reads the
+same object. Supply an accessible label and optionally an ID, radius in pixels
+and hint snippet. Apply `touch-action: none` to the joystick and style its
+child span as the knob.
+
+```svelte
+<script lang="ts">
+  import { Joystick } from 'mallware-etc/svelte'
+
+  let stick = $state({ x: 0, y: 0, pointer: null as number | null })
+</script>
+
+<Joystick label="Move around the gallery" bind:stick />
+```
+
+Use `createHint` with a reactive preference and shared dismissal set.
+Attach its timer to the visible row to pause expiry on hover and focus.
+Call `promptGrace` with the hint and a duration lookup in seconds to
+retain an action briefly when the visitor turns away.
+
+## Optional performance panel
+
+Mount `StatsPanel` from `mallware-etc/svelte` with the scene canvas. After
+mounting, pass `panel.readouts()` to `rendererStats` from `mallware-etc/three`.
+Call `sample(now)` before each frame and `finish()` after drawing. Call
+`resize()` after a viewport change and `dispose()` before unmounting.
+The sampler counts nested passes together and paints at most four times
+per second. F3 toggles visibility. Supply `record` for Shift+R recording.
+
+The host styles `#walkthrough-stats` and positions it at the viewport origin
+when `.placed` is set. Supply `activeDialog` for modal interaction and a
+children snippet receiving a picker for application settings.

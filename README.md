@@ -4,7 +4,7 @@
 
 Mallware Etc. is a TypeScript framework for creating explorable 3D mall spaces. It was inspired by virtual mall open worlds.
 
-Build your storefronts, concourses and food courts in Three.js. Define where visitors can walk, how the floors connect and what they can see when they step inside a store. The framework handles movement, navigation and loading as visitors explore.
+The framework owns reusable behavior such as movement, navigation and loading. Your application supplies the content, configuration and rules for its experience. Build your storefronts, concourses and food courts in Three.js. Define where visitors can walk, how the floors connect and what they can see when they step inside a store.
 
 ## Features
 
@@ -12,16 +12,10 @@ Build your storefronts, concourses and food courts in Three.js. Define where vis
 - **Stairs, ramps and collisions** keep the camera at eye level and let visitors slide past walls, kiosks and railings.
 - **Keyboard, mouse, touch and gamepad helpers** let you customize how visitors walk, look around and interact.
 - **Background loading** prepares nearby spaces, shares downloads, respects Data Saver and lets an app retry missing artwork on a later visit.
-- **Three.js rendering helpers** support adaptive quality, instancing, visibility through doorways and mirror passes.
-- **Optional Svelte controls** provide a floor plan, destination buttons, loading screens and information dialogs.
+- **Three.js rendering helpers** support staged previews, adaptive quality, instancing, visibility through doorways and mirror passes.
+- **Optional Svelte controls** provide a floor plan, destination buttons, loading screens, a joystick, contextual hints and a stats panel.
 - **Typed place definitions** catch unknown destinations during development.
 - **Optional year selection** lets visitors explore different versions of a mall, such as its opening day and a later renovation.
-
-## Gallery
-
-**Neshaminy Mall 3D** · [neshaminymall3d.com](https://neshaminymall3d.com/)
-
-Mallware Etc. grew out of this reconstruction of Neshaminy Mall in Bensalem, Pennsylvania. Visit the fountain court, explore the Freedom Wall dioramas and look out over the mall from the Strawbridge & Clothier balcony restaurant.
 
 ## Try the GET BUSY starter example
 
@@ -53,6 +47,9 @@ Install the peers for the entry points you use. The scene and the framework shar
 | `mallware-etc/three` | [Three.js walkthroughs](https://github.com/devhowyalike/mallware-etc/blob/main/docs/three.md), cameras, visibility and rendering helpers | `three` and, for TypeScript, `@types/three` |
 | `mallware-etc/three/graphics-error` | Catch a graphics startup failure before the renderer downloads | None |
 | `mallware-etc/svelte` | [Controls](https://github.com/devhowyalike/mallware-etc/blob/main/docs/controls.md) for floor plans, destinations, loading and dialogs | `svelte` |
+| `mallware-etc/build` | GLSL template compaction in Vite builds | `typescript` |
+
+Use `createWalkthrough` from `mallware-etc/three` for a managed scene and camera. For multiple scenes or a custom renderer, supply your own frame callback to [`createWalkthroughSession`](https://github.com/devhowyalike/mallware-etc/blob/main/docs/framework.md#supply-a-custom-frame-loop) from `mallware-etc/core`. Both use the same travel, layout and frame scheduling logic.
 
 ### Install from source
 

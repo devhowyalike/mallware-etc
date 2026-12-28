@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type IdleJob, idleScheduler, runIdleFrame } from '@/core'
+import { type IdleJob, idleScheduler, runIdleFrame, runSlices } from '@/core'
 
 test('idle jobs share one slot by priority, then registration order, with one entry per ID', () => {
   const log: string[] = []
@@ -82,4 +82,45 @@ test('only an inert reveal can reuse the idle slot, bounded by time and slice co
     true
   )
   assert.equal(slices, 21)
+})
+
+test('live preparation leaves a timer gap while covered travel prefers scheduler.yield', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const timer = t.mock.method(globalThis, 'setTimeout')
+  const scheduler = { yield: t.mock.fn(async () => {}) }
+  const browser = globalThis as typeof globalThis & { scheduler?: typeof scheduler }
+  for (const key of ['scheduler', 'requestAnimationFrame'] as const) {
+    const original = Object.getOwnPropertyDescriptor(browser, key)
+    t.after(() => {
+      if (original) Object.defineProperty(browser, key, original)
+      else Reflect.deleteProperty(browser, key)
+    })
+  }
+  browser.requestAnimationFrame = () => assert.fail('should not wait for a full frame')
+  browser.scheduler = scheduler
+
+  let completed = 0
+  function* work() {
+    now += 8
+    yield
+    completed++
+  }
+  await runSlices(work(), 'travel')
+  assert.equal(scheduler.yield.mock.callCount(), 1)
+  assert.equal(timer.mock.callCount(), 0)
+
+  let current = true
+  const pending = runSlices(work(), 'live', () => current)
+  current = false
+  await pending
+  assert.equal(completed, 1, 'a superseded live change must stop after yielding')
+  assert.equal(scheduler.yield.mock.callCount(), 1)
+  assert.equal(timer.mock.callCount(), 1)
+  assert.equal(timer.mock.calls[0].arguments[1], 0)
+
+  delete browser.scheduler
+  await runSlices(work(), 'travel')
+  assert.equal(timer.mock.callCount(), 2)
+  assert.equal(completed, 2)
 })

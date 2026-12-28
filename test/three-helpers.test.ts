@@ -13,12 +13,16 @@ import {
   Scene,
   Vector3,
 } from 'three'
-import { setCameraPose } from '@/three/camera.ts'
-import { drawList } from '@/three/instances.ts'
-import { MirrorBatches } from '@/three/mirror-batches.ts'
-import { AdaptiveQuality, drawingRatio } from '@/three/quality.ts'
-import { frameViewport } from '@/three/viewport.ts'
-import { viewFrustum, visibleMeshes } from '@/three/visibility.ts'
+import {
+  canvasY,
+  drawList,
+  frameViewport,
+  MirrorBatches,
+  setCameraPose,
+  viewFrustum,
+  viewportY,
+  visibleMeshes,
+} from '@/three'
 
 test('a cropped reflection does not affect the next full camera pass', () => {
   const camera = new PerspectiveCamera(90, 1, 0.1, 50)
@@ -57,6 +61,29 @@ test('camera helpers share a pose and frustum without taking ownership of visibl
   assert.deepEqual(visibleMeshes(scene, view, () => false).visible.children, [])
   assert.equal(front.parent, scene)
   assert.equal(scene.children.length, 4)
+})
+
+test('Safari toolbar extensions preserve framing and touch rays across rotation', () => {
+  const camera = new PerspectiveCamera(77)
+  for (const [width, height, screen] of [
+    [393, 695, 852],
+    [852, 285, 393],
+    [393, 852, 852],
+  ]) {
+    const base = new PerspectiveCamera(77, width / height)
+    const frame = frameViewport(camera, width, height, screen)
+    assert.equal(frame.height, screen)
+    for (const y of [-1, -0.25, 0, 0.75, 1]) {
+      const point = new Vector3(0.25, y, 0.5).unproject(base)
+      const actual = new Vector3(0.25, canvasY(camera, y), 0.5).unproject(camera)
+      assert.ok(actual.distanceTo(point) < 1e-9)
+      const projected = point.project(camera).y
+      assert.ok(Math.abs(viewportY(camera, projected) - y) < 1e-9)
+      assert.ok(
+        Math.abs(((1 - projected) * screen) / 2 - frame.top - ((1 - y) * height) / 2) < 1e-9
+      )
+    }
+  }
 })
 
 test('instance selection shares transforms and skips uploads when the order is unchanged', () => {
@@ -104,19 +131,4 @@ test('restoring a reflection only unhides objects that the pass itself hid', () 
   mirror.restore()
   assert.equal(outside.visible, true)
   assert.equal(hidden.visible, false)
-})
-
-test('a second renderer can set its own density limit and ordered quality levels', () => {
-  const quality = new AdaptiveQuality(['basic', 'sharp'] as const, 'auto', 'sharp')
-  assert.equal(drawingRatio(2, 390, 844, 3), 2)
-  assert.equal(drawingRatio(2, 800, 600, 2, 480000), 1)
-  for (let i = 0; i < 52; i++) quality.sample(40, true)
-  assert.equal(quality.level, 'basic')
-  assert.equal(quality.assets, 'sharp')
-  quality.select('basic')
-  assert.equal(quality.assets, 'basic')
-  void (() => {
-    // @ts-expect-error Quality names belong to the supplied profiles.
-    quality.select('balanced')
-  })
 })

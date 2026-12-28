@@ -7,6 +7,7 @@ import ts from 'typescript'
 // Include types, re-exports and dynamic imports even if a build would tree-shake
 // them. Only the app can depend on both the renderer and the UI.
 const packages = {
+  'packages/build': ['typescript'],
   'packages/core': ['@/core'],
   'packages/three': ['@/core', '@/three', 'three'],
   'packages/svelte': ['@/core', '@/svelte', 'svelte'],

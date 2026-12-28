@@ -6,10 +6,28 @@ import {
   fileSource,
   settleAll,
   sharedByKey,
+  sharedLoad,
   speculationAllowed,
 } from '@/core'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve))
+
+test('preloads share in-flight work, retry failures and reuse the successful result', async () => {
+  const first = Promise.withResolvers<string>()
+  let attempts = 0
+  const asset = sharedLoad(() => (++attempts === 1 ? first.promise : Promise.resolve('ready')))
+  assert.equal(attempts, 0)
+  const preload = asset.load()
+  assert.equal(asset.load(), preload)
+  assert.equal(asset.request, preload)
+  first.reject(new Error('offline'))
+  await assert.rejects(preload, /offline/)
+  assert.equal(asset.request, undefined)
+  const retry = asset.load()
+  assert.equal(await retry, 'ready')
+  assert.equal(asset.load(), retry)
+  assert.equal(attempts, 2)
+})
 
 test('keyed loads share concurrent requests and retry only failed keys', async () => {
   const calls: string[] = []

@@ -12,17 +12,4 @@ export function runViewSlice(next: () => IteratorResult<unknown> | undefined) {
   return true
 }
 
-// Yield at construction boundaries when a frame's CPU allowance is spent.
-// Asset tools can also build scenes outside a browser.
-function nextFrame() {
-  return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-}
-
-export function frameBudget(ms = 8, pause = nextFrame) {
-  let start = performance.now()
-  return async () => {
-    if (typeof requestAnimationFrame !== 'function' || performance.now() - start < ms) return
-    await pause()
-    start = performance.now()
-  }
-}
+export { frameBudget } from '@/core/loading/construction.js'

@@ -6,7 +6,7 @@
 
 The [starter](../apps/starter/main.ts) has one scene. It uses [createWalkthrough](framework.md#mount-a-place) to coordinate visits and the camera. The lower-level [createView](../packages/three/view.ts) accepts a canvas, a scene, an arrival pose, a walking predicate and a function for eye height. It observes the canvas size, moves the camera and draws when something changes. Call `invalidate()` after changing a material or finishing an optional download. Call `dispose()` when removing the view. The app owns the scene's resources.
 
-For multiple scenes, share a renderer between views and use the individual helpers below. The app chooses the field of view, clipping planes, shadow updates, reflection passes and room culling.
+For multiple scenes, share a renderer between views and use [a custom frame loop](framework.md#supply-a-custom-frame-loop). The app chooses the field of view, clipping planes, shadow updates, reflection passes and room culling.
 
 ## Shared operations
 
@@ -21,7 +21,7 @@ For multiple scenes, share a renderer between views and use the individual helpe
 | [Instancing](../packages/three/instances.ts) | Give `drawList` meshes with the same instance capacity and stable transforms. Add visible indices in draw order, then call `finish()` once per pass, including empty passes. An unchanged order needs no new matrix or color upload. |
 | [Mirror batches](../packages/three/mirror-batches.ts) | Register world-space static meshes, moving roots or indexed reflection proxies. Call `prepare` for the reflection and `restore` afterward. Only the reflection proxy's draw range may change while the main pass is pending. |
 
-The [mirror crop](../packages/three/restrict-mirror.ts) bounds a reflection to the texels visible through its panes. The app supplies the panes and owns the render targets. The [graphics tests](../test/three-helpers.test.ts) check camera orientation, pass isolation, instance uploads and quality changes.
+The [mirror crop](../packages/three/restrict-mirror.ts) bounds a reflection to the texels visible through its panes. The app supplies the reflector and panes. [Mirror passes](#visibility-and-mirror-targets) manage target sizing and release. The [graphics tests](../test/three-helpers.test.ts) check camera orientation, pass isolation, instance uploads and quality changes.
 
 ## Attach a texture to an area
 
@@ -61,8 +61,133 @@ The caller waits for required owners first. The area drains resident work
 and stops when superseded. Keep a stable profile identity until replacing
 assets.
 
-By default, preparation calls `renderer.initTexture`. A renderer can supply
-`textureReady` to skip resident versions. Pass a `submit(meshes)` generator
+Preparation skips the texture version already uploaded in the current
+WebGL context. A renderer can supply `textureReady` to override the stock
+Three.js version check. If the version is unknown, preparation calls
+`renderer.initTexture`. Pass a `submit(meshes)` generator
 to handle mesh compilation and uploads together, yielding each texture as
 it is submitted. Exclude `art.meshes` from general geometry preparation
 when using this callback. Material-only attachments use the texture path.
+
+The stock check reads Three.js's internal `__version` record without
+maintaining a second cache. It is an optimization. A missing record or
+an unrecognized version leaves the upload decision to Three.js. When
+updating the peer dependency, run the Chrome tests for warm, changed and
+disposed maps. A custom `textureReady` takes precedence for both meshes
+and material-only attachments.
+
+## Prepare a view before its first draw
+
+```ts
+import { firstViewSteps, prepareFirstView, stagedView } from 'mallware-etc/three'
+
+await prepareFirstView(renderer, scene, camera)
+
+const preview = stagedView(renderer, true)
+const start = () => firstViewSteps(renderer, scene, galleryCamera)
+// Advance during idle frames. Resume the same work when the visitor arrives.
+preview.advance('gallery', start)
+await preview.finish('gallery', start)
+```
+
+Use a key that identifies the camera and layout. Changing the key replaces
+pending work. Call `clear()` when the same key needs fresh preparation.
+A waiting `finish()` stops when the preview is replaced or cleared.
+The second argument to `stagedView` enables or disables shadows for each
+slice. The renderer returns to its previous setting between slices.
+
+For a section built from one download job, `stagedSection` manages the
+construction budget and the preview together. Register its `section` with
+the travel agent. Supply a job owned by this section, a `build(resources,
+checkpoint)` function and a `preview(scene, year)` iterator. Use a separate
+camera for the preview. Include its pose, aspect and layout in `key(year)`.
+Pass `shadows` when the first view needs a different setting.
+
+Idle work starts only after the job finishes. An arrival resumes the same
+build and releases the job's cached result after successful construction.
+After placement, call `prepareView(year)` to finish the preview. A release
+clears the preview and calls `release(scene)` while retaining the built
+scene. Use `getScene()` to read it without starting a download.
+
+For a known mesh list, use `prepareMeshes(renderer, scene, camera, meshes)`
+as the iterator for an area or texture attachment. It compiles batches,
+then submits loaded maps and resolves new program uniforms. An extended
+renderer can provide `initGeometry(mesh)` and `textureReady(texture)`.
+Standard Three.js uploads buffers on the first draw. Pass `timings` to
+record work in the current visit. Use `opening: true` to retain the layer
+selection and defer uniform queries to the first draw.
+
+For planar mirrors, supply an optional `reflection(mesh)` callback to
+`firstViewSteps` or `prepareFirstView`. Return undefined for ordinary meshes.
+For a mirror, return `{ surface }` with a camera, `getRenderTarget()` and
+a synchronous `project(viewer)` that returns false to skip the reflection.
+Use the same projection as the live pass. Supply `reflected()` to return a
+flat group of selected meshes when the virtual camera's frustum alone
+cannot determine visibility. Preparation restores the render target and
+virtual camera before yielding. Set `restoreCamera: false` to keep the
+projection. For an already projected pass, give `prepareMeshes` a
+`mirror()` callback returning the camera and target provider.
+
+## Decode compressed textures
+
+Use `ktx2Batch({ transcoder, create, failed, open }, build)` with the two
+Basis URLs in `transcoder.wrapper` and `transcoder.wasm`. The `create`
+callback receives a Three.js loading manager and returns a KTX2 loader
+configured for the active renderer. Use `failed(error)` to identify
+transcoder failures so a bad texture only invalidates its own download.
+
+Inside `build`, await `batch.all(urls.map(url => batch.load(url)))`. A
+second argument to `load` can validate the texture before caching succeeds.
+The result contains the build's `value` and a `decode` function for later
+assets. The latter reuses downloaded transcoder bytes with a fresh worker
+and releases temporary URLs on success or failure.
+
+## Target and inspect objects
+
+Use `volumeBox` to turn a spatial volume into a Three.js box. Pass a
+`DestinationSelector` the current pose, eligible areas, target boxes or
+directions and blocking boxes. Exact hits take priority. Pass the previous
+selection as `facing` for retention during assisted approaches. Query
+`eligible(id)` after selection to decide whether to extend a prompt.
+
+For direct interaction, use `pickIntersection` or `pickVisibleMesh` with
+normalized device coordinates. Call `setupFocus(player, camera)` once,
+then `focusOn(point, width)` to inspect an object. Advance with elapsed
+seconds, an interruption flag and the reduced-motion preference. Update
+the camera from the player pose when the method returns true.
+
+## Visibility and mirror targets
+
+`solidFaces` takes vertical faces along the positive X or Z axis. A face
+specifies its depth, left and right edges on the other axis, bottom and
+top. The returned predicate keeps boxes that cross an edge. Use `through`
+for openings and `projectedBounds` for custom sight lines.
+
+Create `mirrorPasses(scene, viewer, options)` and register a reflector,
+visibility predicate, room key and world-space pane boxes with `add`.
+Call `before(camera)` in the scene's before-render callback. Use `select`
+to update viewer layers and enable the pass, `refresh` to schedule updates,
+and `prepare` and `restore` for reflection-specific instance selection.
+Call the same restore callback after rendering if it mutates the scene.
+Use `reflected` for first-view selection, `setScale` for target resolution
+and `release` to free the target allocations.
+
+## Batching
+
+Use `materialBatches` with an ordered list of sections and your geometry merge
+function. The resulting ranges count indices or non-indexed vertices per
+section. Use `shaderPair` for mixed regular and instanced draws.
+
+Supply `instanceBatch` with meshes sized for all placements. For each pass,
+add visible indices to `direct` or the optional `reflected` list, then call
+`finish()` even for an empty selection. Pass the eye position to `add` for
+distance selection or force full or reduced detail. The two thresholds
+prevent flicker. Use `withShadowMap` only for synchronous rendering work.
+
+## Vite builds
+
+Install TypeScript as a development dependency and add `shaders` from
+`mallware-etc/build` to the Vite plugins list. It compacts GLSL templates
+in TypeScript under `src/` during builds. Use `/* glsl */` before partial
+templates without a main function. The plugin preserves interpolations
+and directive line breaks. The runtime entry points do not load TypeScript.
