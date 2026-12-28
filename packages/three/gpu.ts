@@ -272,7 +272,12 @@ export function stagedView(renderer: Pick<WebGLRenderer, 'shadowMap'>, shadows: 
     ready: (id: string) => key === id && !steps,
     async finish(id: string, start: () => ReturnType<typeof firstViewSteps>) {
       const checkpoint = frameBudget()
-      while (advance(id, start)) await checkpoint()
+      while (advance(id, start)) {
+        const pending = steps
+        await checkpoint()
+        // Another camera or a release may have retired this iterator.
+        if (steps !== pending) return
+      }
     },
   }
 }

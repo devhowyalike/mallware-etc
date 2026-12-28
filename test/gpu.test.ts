@@ -179,3 +179,27 @@ test('staged preparation resumes with temporary shadows and retries after failur
   view.clear()
   assert.ok(!view.ready('plaza'))
 })
+
+test('a waiting preview cannot restart after release or replace a newer camera', async () => {
+  const renderer = { shadowMap: { enabled: false } } as WebGLRenderer
+  const view = stagedView(renderer, true)
+  let starts = 0
+  function* preview() {
+    starts++
+    yield new Texture()
+  }
+  const released = view.finish('door', preview)
+  view.clear()
+  await released
+  assert.equal(starts, 1)
+  assert.ok(!view.ready('door'))
+
+  const old = view.finish('door', preview)
+  assert.ok(view.advance('stairs', preview))
+  await old
+  await view.finish('stairs', preview)
+  assert.equal(starts, 3)
+  assert.ok(view.ready('stairs'))
+  assert.ok(!view.ready('door'))
+  assert.equal(renderer.shadowMap.enabled, false)
+})
