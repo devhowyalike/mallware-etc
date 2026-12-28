@@ -1,18 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     viewBox="-12 -12 2008 544" role="img" aria-labelledby="title" color="#d83080" fill="currentColor">
+     viewBox="-12 -12 2026 544" role="img" aria-labelledby="title" color="#d83080" fill="currentColor">
   <title id="title">Mallware Etc.</title>
   <defs>
     <!-- The two A's share one arch and counter. The second has a wider stance. -->
     <path id="a" fill-rule="evenodd" d="
       M-103 202 -47 37 C-39 13 -22 0 0 0 S39 13 47 37
       L103 202 H40 L28 167 H-28 L-40 202 Z
-      M-17 121 H17 L0 72 Z"/>
+      M-17 121 H17 L0 57 Z"/>
     <path id="l" d="
       M0 30 A30 30 0 0 1 30 0 H56 V128 Q56 136 64 136
       H132 Q139 136 139 143 V202 H58 C21 202 0 177 0 139 Z"/>
-    <!-- One continuous opening across the wordmark. -->
+    <path id="e" d="
+      M151 0 H70 C34 0 11 19 3 52 H151 Z
+      M0 62 H151 V110 H62 Q62 125 75 125 H151 V184 H70
+      C26 184 0 155 0 109 Z"/>
+    <!-- Align the gap with the badge E scaled from 184 to 202 units tall. -->
     <clipPath id="stripe">
-      <path d="M0 0 H1452 V72 H0 Z M0 81 H1452 V206 H0 Z"/>
+      <path d="M0 0 H1320 V57.09 H0 Z M0 68.07 H1320 V206 H0 Z"/>
     </clipPath>
   </defs>
 
@@ -35,20 +39,13 @@
     <path fill-rule="evenodd" d="
       M1140 202 V0 H1237 C1275 0 1298 27 1298 68
       Q1298 109 1267 128 L1316 202 H1244 L1204 139 V202 Z
-      M1204 56 H1218 A16 16 0 0 1 1234 72 H1204 Z"/>
-    <path d="
-      M1452 0 H1368 C1329 0 1304 30 1304 76 V126
-      C1304 172 1329 202 1368 202 H1452 V142 H1376
-      Q1364 142 1364 130 V128 H1452 V81 H1364 V72
-      Q1364 60 1376 60 H1452 Z"/>
+      M1204 41 H1218 A16 16 0 0 1 1234 57 H1204 Z"/>
   </g>
+  <use xlink:href="#e" transform="translate(1304 172) scale(1.097826)"/>
 
-  <g transform="translate(1724 260) rotate(-10)">
+  <g transform="translate(1742 260) rotate(-10)">
     <circle r="243" fill="none" stroke="currentColor" stroke-width="34"/>
-    <path d="
-      M-65 -94 H-146 C-182 -94 -205 -75 -213 -42 H-65 Z
-      M-216 -32 H-65 V16 H-154 Q-154 31 -141 31 H-65 V90 H-146
-      C-190 90 -216 61 -216 15 Z"/>
+    <use xlink:href="#e" x="-216" y="-94"/>
     <path d="M-56 -94 H74 V-84 Q74 -56 57 -42 H-56 Z M-24 -32 H32 V90 H-24 Z"/>
     <path d="
       M66 -42 C78 -79 104 -94 149 -94 H190 Q203 -71 209 -42 Z
