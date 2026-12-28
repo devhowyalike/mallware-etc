@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/devhowyalike/mallware-etc/compare/0.1.1...0.1.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **package:** repair documentation links in the npm README ([5b641d5](https://github.com/devhowyalike/mallware-etc/commit/5b641d58c154462d83744a9f45d65c80ed30786d))
+
 ## [0.1.1](https://github.com/devhowyalike/mallware-etc/compare/0.1.0...0.1.1) (2026-12-28)
 
 
