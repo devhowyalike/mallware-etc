@@ -1,0 +1,8 @@
+{
+  "name": "mallware-etc-release-notes",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "release-please": "17.13.1"
+  }
+}
