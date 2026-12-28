@@ -94,9 +94,11 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
   run(`
     import assert from 'node:assert/strict'
     import { PerspectiveCamera, Frustum } from 'three'
-    import { areaPreparation, textureAssets, GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
+    import { firstViewSteps, prepareMeshes, stagedView, prepareFirstView, meshUploads, areaPreparation, textureAssets, GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
     import { GraphicsStartupError as StartupError } from 'mallware-etc/three/graphics-error'
     assert.equal(GraphicsStartupError, StartupError)
+    for (const operation of [firstViewSteps, prepareMeshes, stagedView, prepareFirstView, meshUploads])
+      assert.equal(typeof operation, 'function')
     assert.equal(typeof areaPreparation, 'function')
     assert.equal(typeof textureAssets, 'function')
     assert.ok(viewFrustum(new PerspectiveCamera()) instanceof Frustum)

@@ -66,3 +66,41 @@ By default, preparation calls `renderer.initTexture`. A renderer can supply
 to handle mesh compilation and uploads together, yielding each texture as
 it is submitted. Exclude `art.meshes` from general geometry preparation
 when using this callback. Material-only attachments use the texture path.
+
+## Prepare a view before its first draw
+
+```ts
+import { firstViewSteps, prepareFirstView, stagedView } from 'mallware-etc/three'
+
+await prepareFirstView(renderer, scene, camera)
+
+const preview = stagedView(renderer, true)
+const start = () => firstViewSteps(renderer, scene, galleryCamera)
+// Advance during idle frames. Resume the same work when the visitor arrives.
+preview.advance('gallery', start)
+await preview.finish('gallery', start)
+```
+
+Use a key that identifies the camera and layout. Changing the key replaces
+pending work. Call `clear()` when the same key needs fresh preparation.
+The second argument to `stagedView` enables or disables shadows for each
+slice. The renderer returns to its previous setting between slices.
+
+For a known mesh list, use `prepareMeshes(renderer, scene, camera, meshes)`
+as the iterator for an area or texture attachment. It compiles batches,
+then submits loaded maps and resolves new program uniforms. An extended
+renderer can provide `initGeometry(mesh)` and `textureReady(texture)`.
+Standard Three.js uploads buffers on the first draw. Pass `timings` to
+record work in the current visit. Use `opening: true` to retain the layer
+selection and defer uniform queries to the first draw.
+
+For planar mirrors, supply an optional `reflection(mesh)` callback to
+`firstViewSteps` or `prepareFirstView`. Return undefined for ordinary meshes.
+For a mirror, return `{ surface }` with a camera, `getRenderTarget()` and
+a synchronous `project(viewer)` that returns false to skip the reflection.
+Use the same projection as the live pass. Supply `reflected()` to return a
+flat group of selected meshes when the virtual camera's frustum alone
+cannot determine visibility. Preparation restores the render target and
+virtual camera before yielding. Set `restoreCamera: false` to keep the
+projection. For an already projected pass, give `prepareMeshes` a
+`mirror()` callback returning the camera and target provider.

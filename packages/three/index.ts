@@ -1,5 +1,15 @@
 export { type AreaPlan, type AreaResource, areaPreparation } from '@/three/area.js'
 export { fitWidth, setCameraPose } from '@/three/camera.js'
+export {
+  type FirstView,
+  firstViewSteps,
+  type MirrorProjection,
+  type MirrorTarget,
+  meshUploads,
+  prepareFirstView,
+  prepareMeshes,
+  stagedView,
+} from '@/three/gpu.js'
 export { GraphicsStartupError } from '@/three/graphics-error.js'
 export { drawList } from '@/three/instances.js'
 export { MirrorBatches } from '@/three/mirror-batches.js'
