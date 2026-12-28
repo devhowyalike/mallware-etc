@@ -181,7 +181,8 @@ Use `session.travel` to plan visits and `session.layout` to prepare live
 changes. Supply `redraw` if your renderer tracks its own dirty flag.
 `update(seconds, now)` runs before drawing, even while a layout change
 holds the last frame. Return true from `hold` to suspend both callbacks
-during placement. The clock advances while held, so movement resumes
+during placement. If input starts a visit, its hold takes effect before
+that frame's resize and draw. The clock advances while held, so movement resumes
 without catching up. The first delta is zero. `maxDeltaSeconds` limits
 motion steps to 0.1 seconds by default. `frame(now, seconds, elapsedMs)`
 also receives the raw frame interval for diagnostics and adaptive quality.

@@ -49,11 +49,14 @@ export function createWalkthroughSession<
   function invalidate() {
     if (!signal.aborted) pending ??= requestAnimationFrame(draw)
   }
+  function canDraw() {
+    return !signal.aborted && !layout.pending && !hold?.()
+  }
   // Resizing a drawing buffer clears its contents. During a transition,
   // keep the old frame intact and apply the latest dimensions just once.
   function requestResize() {
     if (!resize || signal.aborted) return
-    if (layout.pending || hold?.()) {
+    if (!canDraw()) {
       resizePending = true
       return
     }
@@ -71,13 +74,13 @@ export function createWalkthroughSession<
     if (!hold?.()) {
       const seconds = Math.min(elapsed / 1000, maxDeltaSeconds)
       update?.(seconds, now)
-      if (!signal.aborted && !layout.pending) {
-        if (resizePending) {
-          resizePending = false
-          resize?.()
-        }
-        if (!signal.aborted) frame(now, seconds, elapsed)
+      // Input can place a visitor in a cached scene synchronously. Its
+      // first view may still be preparing when the input callback returns.
+      if (resizePending && canDraw()) {
+        resizePending = false
+        resize?.()
       }
+      if (canDraw()) frame(now, seconds, elapsed)
     }
     if (continuous) invalidate()
   }
@@ -90,11 +93,9 @@ export function createWalkthroughSession<
   function prepareIdle(year: Year, from: Origin<Id> | undefined, revealing = false) {
     const { network } = options
     if (
-      signal.aborted ||
-      layout.pending ||
+      !canDraw() ||
       network.visiting ||
       globalThis.document?.hidden ||
-      hold?.() ||
       idle?.eligible?.() === false
     )
       return

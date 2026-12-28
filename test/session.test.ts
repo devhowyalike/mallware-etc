@@ -78,6 +78,33 @@ test('approach suggestions refresh on pose or year changes and withdraw during e
   session.dispose()
 })
 
+test('a cached arrival started by input holds that same frame and any pending resize', () => {
+  const events: string[] = []
+  let placing = false
+  const session = createWalkthroughSession({
+    place: museum,
+    network: createNetwork(),
+    sections: museumSections(),
+    hold: () => placing,
+    update() {
+      events.push('input')
+      if (events.length === 1) {
+        placing = true
+        session.resize()
+      }
+    },
+    resize: () => events.push('resize'),
+    frame: () => events.push('draw'),
+  })
+  session.start(0)
+  session.start(16)
+  assert.deepEqual(events, ['input'])
+  placing = false
+  session.start(32)
+  assert.deepEqual(events, ['input', 'input', 'resize', 'draw'])
+  session.dispose()
+})
+
 test('arrivals hold input and drawing while layout changes keep controls live', async () => {
   const events: string[] = []
   let arriving = false
