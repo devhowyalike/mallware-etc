@@ -122,3 +122,18 @@ job and resolve after binding the result. Keep a fallback visible on failure.
 `ready()` reports success. Call `beginVisit()` at the next visit to allow a
 retry. Pending requests and successful results survive this call. Use a
 separate owner per mounted scene.
+
+## Prepare a scene across frames
+
+Use `lazySection` to share one build between idle work and a visit.
+Pass `constructionBudget().checkpoint` to interruptible builders. Keep
+the budget instance to advance parked work with `idleConstruction` and
+call `promote()` when a visitor needs the scene. Use `runSlices` for
+iterators with explicit checkpoints.
+
+Use `sceneLayout` to track the applied year and asset profile and retry
+preparation if the profile changes mid-load. For a live change, create
+`layoutTransition(redraw)` once. Its `change` method runs optional
+construction steps, applies the layout and awaits first-view preparation.
+Check `pending` before drawing and call `cancel()` when navigation takes
+over. Pass the current-request predicate to asynchronous preparation.

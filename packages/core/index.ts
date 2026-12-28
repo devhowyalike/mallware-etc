@@ -1,6 +1,12 @@
 export { createGamepadReader, pollGamepads, readStick } from '@/core/input/gamepad.js'
 export { modified, movementKeys } from '@/core/input/keyboard.js'
 export { pointerDrag } from '@/core/input/pointer.js'
+export {
+  constructionBudget,
+  frameBudget,
+  idleConstruction,
+  runSlices,
+} from '@/core/loading/construction.js'
 export { type IdleJob, idleScheduler, runIdleFrame } from '@/core/loading/idle.js'
 export { settleAll, sharedByKey, sharedLoad } from '@/core/loading/shared-load.js'
 export {
@@ -18,6 +24,7 @@ export {
 } from '@/core/movement.js'
 export { createCalendar, definePlace, type Place, type Years } from '@/core/place.js'
 export { type Detail, type Section, sceneBuilder } from '@/core/scenes/builder.js'
+export { layoutTransition, lazySection, sceneLayout } from '@/core/scenes/layout.js'
 export { preparationQueue, type Routes, retainSections } from '@/core/scenes/queue.js'
 export { unmeasured, VisitRecorder, VisitTiming } from '@/core/scenes/timing.js'
 export {
