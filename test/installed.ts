@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -73,6 +73,14 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     place.arrival('hall', '2000')
   `
   )
+  // Check the examples as copied into an app with only public entry points.
+  const readme = readFileSync(join(cwd, 'node_modules/mallware-etc/README.md'), 'utf8')
+  const examples = Array.from(readme.matchAll(/```ts\n([\s\S]*?)\n```/g), ([, source], i) => {
+    const file = `example-${i}.ts`
+    writeFileSync(join(cwd, file), source)
+    return file
+  })
+  assert.ok(examples.length > 0)
   execFileSync(
     process.execPath,
     [
@@ -88,6 +96,7 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
       '--lib',
       'es2024,dom,dom.iterable',
       'app.ts',
+      ...examples,
     ],
     { cwd, stdio: 'inherit' }
   )

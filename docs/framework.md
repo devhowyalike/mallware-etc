@@ -1,14 +1,16 @@
 # Build a walkthrough
 
-Start with [GET BUSY](starter.md). Run `npm run starter`, visit Gallery from 1975 and walk back. The room changes to 1999 because the gallery has no earlier reconstruction. Your preferred year stays 1975 for the return trip.
+Start with [GET BUSY](starter.md). Run `npm run dev`, walk through the doorway and use the room buttons to jump back. The floor plan controls where you can walk. The arrival poses control where the buttons place you.
+
+Use [`createView`](../README.md#make-a-concourse-walkable) to walk through an existing Three.js scene with no calendar or travel interface. Use `createWalkthrough` to add named destinations, travel and background loading.
 
 Install [the packed library](../README.md#use-the-package-in-another-project) to use these entry points in your own app. GET BUSY uses short aliases for the same entry points while developing the framework.
 
 | Import | Use it for |
 | --- | --- |
-| [`mallware-etc/core`](../packages/core/index.ts) | Places, dates, maps, movement, input, visits and downloads. This layer has no renderer or UI dependency. |
+| [`mallware-etc/core`](../packages/core/index.ts) | Places, maps, movement, input, visits and downloads. This layer has no renderer or UI dependency. |
 | [`mallware-etc/three`](../packages/three/index.ts) | A complete single-scene walkthrough or individual [Three.js helpers](three.md). Use `three` for the actual scene, materials and geometry. |
-| [`mallware-etc/svelte`](../packages/svelte/index.ts) | [Svelte controls](controls.md) for destinations, dates, loading and history. |
+| [`mallware-etc/svelte`](../packages/svelte/index.ts) | [Svelte controls](controls.md) for floor plans, destinations, loading and dialogs. |
 | `@/starter/…` | The example app under [apps/starter](../apps/starter). Copy this app code or supply your own building definition. |
 
 ## Mount a place
@@ -27,7 +29,6 @@ await tour.ready
 This displays the start room and follows changes to the canvas size. To connect a custom control, call the relevant method.
 
 ```ts
-await tour.setYear('1975')
 await tour.visit('gallery')
 tour.advance(0.5, 0) // walk forward half a meter
 await tour.visit('atrium')
@@ -43,13 +44,34 @@ The [starter entry](../apps/starter/main.ts) also passes `update(seconds)` to po
 
 ## Define another place
 
-1. Use [`createCalendar` and `definePlace`](../packages/core/place.ts) for years, fallback order, the start ID and locations. Each location needs a label, at least one available year and the section that builds it. TypeScript infers valid IDs and years from these declarations.
+1. Use [`definePlace`](../packages/core/place.ts) to set the starting destination and list the rooms. Each needs a label and a section that builds it. The travel API uses a calendar to resolve layouts. For a single layout, set `const calendar = createCalendar(['2026'])` and give each room `years: calendar.years`. The interface can omit the year picker entirely.
 2. Add floor and map data as in [place.ts](../apps/starter/place.ts). The [spatial guide](spatial-registry.md) covers arrival poses, projection, floor heights, obstacles and recovery. Coordinates are in meters. Supply `walkable(x, z)` and `eyeY(x, z)` for movement.
 3. Combine that definition with the spatial resolver and a `build` function, as in [building.ts](../apps/starter/building.ts). Check the result with `satisfies WalkthroughPlace<Room, Year, SectionId>`. An optional `locate(point)` turns boundary crossings into visits. An optional `routes` table supplies nearby suggestions and includes a `welcome` key.
 4. Build a fresh scene and section objects per canvas. Section `jobs()` describes downloads. `ready(year)` and `prepare(year, current)` share work across rooms in the same section. Check `current()` before applying asynchronous results that could replace a newer layout. Use `detailJobs(id, year)` for local artwork and `enter(visit)` for optional improvements that can arrive later.
 5. Use the supplied `network` for the scene's downloads. Pair `fileSource(network)` with `sharedLoad` to share pending work and allow retries. Check the supplied abort signal before applying late results. Release resources owned by this scene in its `dispose()` callback. A definition can be mounted more than once.
 
 After each arrival the walkthrough offers the files for `routes[id]` to the network at idle priority. Data Saver suppresses these background requests. An explicit visit can start a download or join one already running. In GET BUSY the gallery stays usable with a blank panel while the mural loads. A failed mural waits for the next gallery visit before retrying.
+
+## Optional year selection
+
+For a historical reconstruction or a mall with multiple renovations, declare the years a visitor can choose from and which versions exist for each room.
+
+```ts
+import { createCalendar, definePlace } from 'mallware-etc/core'
+
+const place = definePlace({
+  calendar: createCalendar(['1975', '1999']),
+  start: 'atrium',
+  locations: {
+    atrium: { label: 'Atrium', section: 'hall', years: ['1975', '1999'] },
+    gallery: { label: 'Gallery', section: 'hall', years: ['1999'] },
+  },
+})
+
+place.arrival('gallery', '1975') // preferred '1975', year '1999'
+```
+
+In GET BUSY, try `tour.setYear('1975')`. Walk into the gallery to see its only available version, then walk back to the atrium. The visitor's original preference still applies there. [The starter guide](starter.md#optional-year-selection) shows how to change this example.
 
 ## Integrate a custom renderer or UI
 

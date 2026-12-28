@@ -1,23 +1,23 @@
 # Mallware Etc.
 
-Mallware Etc. was inspired by virtual mall open worlds.
+Mallware Etc. is a TypeScript framework for creating walkable 3D mall spaces. It was inspired by virtual mall open worlds.
 
-Build a 3D walkthrough that lets visitors explore the same place in different years. You supply the rooms, artwork and history. The TypeScript framework handles travel between them.
+Build your storefronts, concourses and food courts in Three.js. Define where visitors can walk, how the floors connect and what they can see when they step inside a store. The framework handles movement, navigation and loading as visitors explore.
 
 ## Features
 
-- **Year selection** remembers the visitor's preferred year when a room is only available in another era.
-- **Connected rooms** let visitors walk through a doorway or jump to a destination with a preset camera view.
-- **Floors, stairs and collision detection** keep the camera at eye level and let visitors slide along walls.
-- **Background loading** preloads nearby destinations, shares in-flight downloads, respects Data Saver and retries failed artwork on a later visit.
-- **Keyboard, pointer, touch and gamepad helpers** turn input into movement and actions you can customize.
-- **Three.js helpers** handle camera framing, adaptive quality, instancing, visibility and mirror passes.
-- **Optional Svelte controls** provide a floor plan, destination buttons, a year picker, loading screens and history dialogs.
-- **Typed place definitions** catch unknown destinations and unsupported years during development.
+- **Walkable floor plans** connect storefronts, corridors and open courts. Set arrival views for visitors who jump directly to a destination.
+- **Stairs, ramps and collisions** keep the camera at eye level and let visitors slide past walls, kiosks and railings.
+- **Keyboard, mouse, touch and gamepad helpers** let you customize how visitors walk, look around and interact.
+- **Background loading** prepares nearby spaces, shares downloads, respects Data Saver and lets an app retry missing artwork on a later visit.
+- **Three.js rendering helpers** support adaptive quality, instancing, visibility through doorways and mirror passes.
+- **Optional Svelte controls** provide a floor plan, destination buttons, loading screens and information dialogs.
+- **Typed place definitions** catch unknown destinations during development.
+- **Optional year selection** lets visitors explore different versions of a mall, such as its opening day and a later renovation.
 
 ## Try the GET BUSY starter example
 
-GET BUSY is a small, fictional building included with Mallware Etc. Its two rooms and three steps show how to connect walking and year selection in one scene.
+GET BUSY is the starter walkthrough included with Mallware Etc. Two rooms, a doorway and three steps show how to connect a floor plan to a 3D scene. The rooms use simple boxes so you can see how the geometry and walking rules fit together.
 
 Use Node.js 24 and npm. From the repository root, run
 
@@ -26,42 +26,53 @@ npm ci
 npm run dev
 ```
 
-Open the address printed by Vite. Choose 1975 in the atrium and walk up the stairs. The gallery opens in 1999, its only available year. Walk back to see the atrium in 1975 again. The [starter guide](docs/starter.md) explains the controls, the stairs and how to add another room.
+Open the local address printed by Vite. Walk from the atrium into the gallery with **W** or **↑**. Drag to look around. Press **1** or **2** to jump between rooms. The [starter guide](docs/starter.md) shows how to change the stairs and add another room.
 
 ## Use the package in another project
 
-Run `npm pack` here to build the library and produce `mallware-etc-0.1.0.tgz`. Copy the archive into the other project. A TypeScript walkthrough using Three.js can install it with
+Run `npm pack` here to build the library. The archive name includes the version from [package.json](package.json). Copy the archive into the other project and use the filename printed by npm. For example, a TypeScript walkthrough using version `0.1.0` can install it with
 
 ```sh
 npm install ./mallware-etc-0.1.0.tgz three@0.183.2
 npm install --save-dev @types/three@0.183.1
 ```
 
-Choose the entry points you need. All three share a package version. Each application supplies its own peer dependencies.
+Mallware Etc. has its own version independent of the apps that use it. For a local build, record the source commit with `git rev-parse HEAD` in the framework checkout. Commit the archive and lockfile in your app so a fresh install uses the same build.
+
+Choose the entry points you need. Your application supplies the peers, so the framework and your scene use the same Three.js classes.
 
 | Import | Purpose | Peer |
 | --- | --- | --- |
 | `mallware-etc/core` | [Places and travel](docs/framework.md), [space and movement](docs/spatial-registry.md), downloads and [input](docs/input.md) | None |
 | `mallware-etc/three` | [Three.js walkthroughs](docs/three.md), cameras, visibility and rendering helpers | `three` 0.183.x |
 | `mallware-etc/three/graphics-error` | Catch a graphics startup failure before the renderer downloads | None |
-| `mallware-etc/svelte` | [Controls](docs/controls.md) for destinations, years, maps, loading and history | Svelte 5.61.1 or later in 5.x |
+| `mallware-etc/svelte` | [Controls](docs/controls.md) for floor plans, destinations, loading and dialogs | Svelte 5.61.1 or later in 5.x |
+
+## Make a concourse walkable
+
+This example connects a sized canvas to your Three.js scene. The concourse is 12 meters wide and 40 meters long, with a 3 × 2 meter kiosk in the center. The bounds describe where visitors can walk. Your scene supplies the visible floor and kiosk.
 
 ```ts
-import { createCalendar, definePlace } from 'mallware-etc/core'
+import type { Scene } from 'three'
+import { blocked, bounds, defineFloor, radius, within } from 'mallware-etc/core'
+import { createView } from 'mallware-etc/three'
 
-const place = definePlace({
-  calendar: createCalendar(['1975', '1999']),
-  start: 'atrium',
-  locations: {
-    atrium: { label: 'Atrium', section: 'hall', years: ['1975', '1999'] },
-    gallery: { label: 'Gallery', section: 'hall', years: ['1999'] },
-  },
-})
+export function openConcourse(canvas: HTMLCanvasElement, scene: Scene) {
+  const floor = defineFloor({ height: 0, eyeHeight: 1.6 })
+  const concourse = bounds(0, 0, 12, 40)
+  const kiosks = [bounds(0, 0, 3, 2)]
 
-place.arrival('gallery', '1975') // preferred '1975', year '1999'
+  return createView({
+    canvas,
+    scene,
+    arrival: { x: 0, y: floor.eyeY(0, 8), z: 8, yaw: 0, pitch: 0 },
+    eyeY: floor.eyeY,
+    walkable: (x, z) => within(x, z, radius, concourse) && !blocked(x, z, radius, kiosks),
+  })
+}
 ```
 
-The [walkthrough guide](docs/framework.md) connects the place to a scene and a canvas. The example uses upstream Three.js. The package imports `three` from your project, so scene objects and rendering helpers share one set of classes.
+Call `view.draw()` on the returned view in your frame loop. To walk forward half a meter, call `view.advance(0.5, 0)` before drawing. Call `view.dispose()` when removing the view. See the [walkthrough guide](docs/framework.md) for multiple destinations, loading and optional [year selection](docs/framework.md#optional-year-selection).
 
 ## Develop and verify
 
