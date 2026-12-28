@@ -19,7 +19,7 @@ After [installing the dependencies](../README.md#try-the-get-busy-starter-exampl
 
 Walk up the steps into the gallery. Turn around and return through the doorway. Try walking into the wall beside the opening, then use a room button to jump directly inside.
 
-`npm run build:starter` writes a separate production build in `apps/starter/dist/`. This build uses upstream Three.js. The library build lives in the separate root `dist/` directory.
+`npm run build:starter` writes a separate production build in `apps/starter/dist/`. The library build goes in `dist/` at the repository root.
 
 ## How the rooms share a scene
 
@@ -59,7 +59,7 @@ The visitor stands above the gallery floor. The `arrival` contains eye height, y
 | [Walkthrough](../packages/three/walkthrough.ts) | Coordinate travel, year fallback, room crossings and redraws for one canvas. |
 | [Three.js view](../packages/three/view.ts) | Move the camera using supplied height and collision functions. Draw when the view changes using [Three.js helpers](three.md). |
 
-Use the [package entry points](framework.md) `@/core`, `@/three` and `@/svelte` for shared code and `@/starter/…` for the example. The [browser test](../test/starter.test.ts) checks the production starter against upstream Three.js and verifies that the controls work without shipping the Svelte runtime.
+Use the [package entry points](framework.md) `@/core`, `@/three` and `@/svelte` for shared code and `@/starter/…` for the example. The [browser test](../test/starter.test.ts) checks that the production starter includes one copy of Three.js and that the controls work without shipping the Svelte runtime.
 
 ## Adding a room
 

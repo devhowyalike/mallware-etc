@@ -1,6 +1,6 @@
 # Svelte controls
 
-The components under [packages/svelte](../packages/svelte) receive data and callbacks from the app. Use the named exports from `mallware-etc/svelte` with a Svelte-aware bundler. With Vite, install Svelte 5 and `@sveltejs/vite-plugin-svelte` and add `svelte()` to your plugins. Use TypeScript's `bundler` module resolution. For server rendering, include `mallware-etc` in `ssr.noExternal` so Vite can compile the components.
+The components under [packages/svelte](../packages/svelte) receive data and callbacks from the app. Use the named exports from `mallware-etc/svelte` with a Svelte-aware bundler. Choose a Svelte version in the `peerDependencies` range in [package.json](../package.json). With Vite, install `@sveltejs/vite-plugin-svelte` and add `svelte()` to your plugins. Use TypeScript's `bundler` module resolution. For server rendering, include `mallware-etc` in `ssr.noExternal` so Vite can compile the components.
 
 | Component | Caller supplies |
 | --- | --- |
