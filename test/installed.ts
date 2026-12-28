@@ -76,7 +76,10 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd })
   run(`
     import assert from 'node:assert/strict'
-    import { createCalendar } from 'mallware-etc/core'
+    import { areaAssets, assetPlan, createCalendar, visitAsset } from 'mallware-etc/core'
+    assert.deepEqual(areaAssets([], '2000'), {active: [], idle: []})
+    assert.equal(typeof assetPlan, 'function')
+    assert.equal(typeof visitAsset, 'function')
     import { GraphicsStartupError } from 'mallware-etc/three/graphics-error'
     assert.equal(createCalendar(['1975', '1999']).yearAt(['1999'], '1975'), '1999')
     assert.ok(new GraphicsStartupError() instanceof Error)
@@ -91,9 +94,11 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
   run(`
     import assert from 'node:assert/strict'
     import { PerspectiveCamera, Frustum } from 'three'
-    import { GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
+    import { areaPreparation, textureAssets, GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
     import { GraphicsStartupError as StartupError } from 'mallware-etc/three/graphics-error'
     assert.equal(GraphicsStartupError, StartupError)
+    assert.equal(typeof areaPreparation, 'function')
+    assert.equal(typeof textureAssets, 'function')
     assert.ok(viewFrustum(new PerspectiveCamera()) instanceof Frustum)
   `)
   writeFileSync(

@@ -39,6 +39,7 @@ export {
   type Landmark,
 } from '@/core/spatial/registry.js'
 export { createTravel, type Job, SupersededVisit, type TravelState } from '@/core/travel/agent.js'
+export { type AssetPolicy, areaAssets, assetPlan, visitAsset } from '@/core/travel/assets.js'
 export {
   browserConnection,
   type Connection,
