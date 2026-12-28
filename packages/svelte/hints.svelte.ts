@@ -14,7 +14,7 @@ export function createHint<T extends string>({
   duration: number
   quick?: (id: T) => boolean
   timing: Timing
-  dismissed: Set<T>
+  dismissed: { has(id: T): boolean; add(id: T): void }
   activeDialog?: () => HTMLDialogElement | undefined
 }) {
   // Input and interactions follow the live target. Only the suggestion waits.
