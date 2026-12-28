@@ -107,3 +107,55 @@ test('idle decoding waits for resident files and retries a fallback only on a vi
   section.beginDecode!()
   assert.equal(idle(), false)
 })
+
+test('a promoted build releases a parked checkpoint without another idle frame', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const budget = constructionBudget()
+  now = 10
+  const old = globalThis.requestAnimationFrame
+  globalThis.requestAnimationFrame = () => {
+    throw Error('unexpected frame')
+  }
+  t.after(() => {
+    if (old) globalThis.requestAnimationFrame = old
+    else Reflect.deleteProperty(globalThis, 'requestAnimationFrame')
+  })
+  let resumed = false
+  const pending = budget.checkpoint().then(() => {
+    resumed = true
+  })
+  await Promise.resolve()
+  assert.equal(resumed, false)
+  budget.promote()
+  assert.equal(budget.advance(), false, 'promotion already released the checkpoint')
+  await pending
+  assert.equal(resumed, true)
+})
+
+test('lazy sections share a build, retry failures and stop advertising loaded files', async () => {
+  const jobs = [{ key: 'scene', run: async () => 'bytes' }]
+  const scene = {}
+  let builds = 0
+  const { section, getScene } = lazySection(
+    () => jobs,
+    async () => {
+      if (++builds === 1) throw new Error('failed build')
+      return scene
+    }
+  )
+  assert.equal(section.jobs(), jobs)
+  assert.equal(builds, 0)
+  const first = section.prepare('a')
+  const second = section.prepare('b')
+  await Promise.all([assert.rejects(first, /failed build/), assert.rejects(second, /failed build/)])
+  assert.equal(builds, 1)
+  assert.equal(getScene(), undefined)
+  assert.equal(section.ready('a'), false)
+  assert.equal(section.jobs(), jobs)
+  await Promise.all([section.prepare('a'), section.prepare('b')])
+  assert.equal(builds, 2)
+  assert.equal(getScene(), scene)
+  assert.equal(section.ready('b'), true)
+  assert.deepEqual(section.jobs(), [])
+})

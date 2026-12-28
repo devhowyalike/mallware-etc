@@ -52,6 +52,14 @@ test('a place owns its fallback order and resolves visits without changing prefe
   })
 })
 
+test('a calendar without a matching fallback uses the nearest year and breaks ties in declaration order', () => {
+  const { yearAt } = createCalendar(['1900', '1910', '1920', '1980'], { '1900': ['1910'] })
+  assert.equal(yearAt(['1980', '1920'], '1900'), '1920')
+  assert.equal(yearAt(['1980'], '1900'), '1980')
+  assert.equal(yearAt(['1900', '1980'], '1920'), '1900')
+  assert.equal(yearAt(['1920', '1900'], '1910'), '1920')
+})
+
 test('walk through the opening in both directions and stop at the adjacent wall', () => {
   const p = spatial.resolve('atrium', '1975').arrival
   move(p, 0, -9, walkable)

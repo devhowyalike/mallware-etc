@@ -151,9 +151,12 @@ test('staged preparation resumes with temporary shadows and retries after failur
     starts++
     assert.equal(renderer.shadowMap.enabled, true)
     yield new Texture()
+    assert.equal(renderer.shadowMap.enabled, true)
+    yield new Texture()
   }
   assert.ok(view.advance('gallery', start))
   assert.equal(renderer.shadowMap.enabled, false)
+  assert.ok(!view.ready('gallery'))
   await view.finish('gallery', start)
   assert.ok(view.ready('gallery'))
   assert.equal(starts, 1)
@@ -163,6 +166,9 @@ test('staged preparation resumes with temporary shadows and retries after failur
     })
   )
   assert.equal(renderer.shadowMap.enabled, false)
+  assert.ok(!view.ready('plaza'))
   await view.finish('plaza', start)
   assert.equal(starts, 2)
+  view.clear()
+  assert.ok(!view.ready('plaza'))
 })

@@ -60,6 +60,28 @@ test('a drag keeps its first pointer and counts travel even on a return to its o
   assert.equal(drag.tap(start), false)
 })
 
+test('both sticks ignore drift, preserve analog speed and limit diagonals', () => {
+  const read = createGamepadReader({})
+  const pad = {
+    id: 'Controller',
+    connected: true,
+    index: 1,
+    mapping: 'standard' as const,
+    buttons: [],
+    axes: [0.08, -0.1, -0.02, 0.1],
+  }
+  const idle = read([null, pad])!
+  assert.equal(idle.active, false)
+  assert.deepEqual(idle.move, { x: 0, y: 0 })
+  assert.deepEqual(idle.look, { x: 0, y: 0 })
+  pad.axes = [1, -1, 0, -0.58]
+  const input = read([pad])!
+  assert.ok(input.active)
+  assert.ok(Math.abs(input.move.x - Math.SQRT1_2) < 1e-6)
+  assert.equal(input.move.x, -input.move.y)
+  assert.ok(Math.abs(input.look.y + 0.5) < 1e-6)
+})
+
 test('controller bindings follow the chosen mapping and keep axes when buttons are unmapped', () => {
   const read = createGamepadReader({ jump: { index: 3 } }, { allowUnmapped: true })
   const pad = {
