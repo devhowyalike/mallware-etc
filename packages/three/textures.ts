@@ -1,7 +1,8 @@
-import type { Box3, BufferGeometry, Camera, Material, Mesh, Texture, WebGLRenderer } from 'three'
+import type { Box3, BufferGeometry, Camera, Material, Mesh, Texture } from 'three'
 import { visitAsset } from '@/core/travel/assets.js'
 import type { Open, Use } from '@/core/travel/network.js'
 import type { AreaPlan } from '@/three/area.js'
+import { type TextureRenderer, textureReady } from '@/three/gpu.js'
 import { viewFrustum } from '@/three/visibility.js'
 
 type Mapped = Material & { map: Texture | null }
@@ -15,7 +16,7 @@ export type TextureAttachment = {
 
 type Options = {
   camera: Camera
-  renderer: Pick<WebGLRenderer, 'initTexture'> & { textureReady?: (texture: Texture) => boolean }
+  renderer: TextureRenderer
   open: Open
   decode: Use<Texture>
   redraw: () => void
@@ -76,7 +77,7 @@ function attach(url: string, target: TextureAttachment, options: Options) {
     if (!map) return
     if (mesh && submit) {
       yield* submit([mesh])
-    } else if (!renderer.textureReady?.(map)) {
+    } else if (!textureReady(renderer, map)) {
       renderer.initTexture(map)
       yield map
     }

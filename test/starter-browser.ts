@@ -1,12 +1,46 @@
 // Vite loads this fixture in Chrome using the same aliases and modules as
 // GET BUSY. Each walkthrough receives its own canvas and runtime state.
+import {
+  DataTexture,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+} from 'three'
 import { building } from '@/starter/building.ts'
-import { createWalkthrough } from '@/three'
+import { createWalkthrough, prepareMeshes } from '@/three'
 
 function createCanvas() {
   const canvas = document.body.appendChild(document.createElement('canvas'))
   canvas.style.cssText = 'width:160px;height:100px'
   return canvas
+}
+
+export function textureSlices() {
+  const renderer = new WebGLRenderer()
+  const camera = new PerspectiveCamera()
+  const scene = new Scene()
+  const map = new DataTexture(new Uint8Array([32, 64, 128, 255]), 1, 1)
+  const panel = new Mesh(undefined, new MeshBasicMaterial({ map }))
+  function prepare() {
+    return [...prepareMeshes(renderer, scene, camera, [panel])].filter((step) => step === map)
+      .length
+  }
+  try {
+    map.needsUpdate = true
+    const cold = prepare()
+    const warm = prepare()
+    map.needsUpdate = true
+    const changed = prepare()
+    map.dispose()
+    const disposed = prepare()
+    return { cold, warm, changed, disposed, reused: prepare() }
+  } finally {
+    map.dispose()
+    panel.material.dispose()
+    renderer.dispose()
+  }
 }
 
 export async function overlappingVisits() {

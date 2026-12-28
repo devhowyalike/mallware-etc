@@ -61,8 +61,10 @@ The caller waits for required owners first. The area drains resident work
 and stops when superseded. Keep a stable profile identity until replacing
 assets.
 
-By default, preparation calls `renderer.initTexture`. A renderer can supply
-`textureReady` to skip resident versions. Pass a `submit(meshes)` generator
+Preparation skips the texture version already uploaded in the current
+WebGL context. A renderer can supply `textureReady` to override the stock
+Three.js version check. If the version is unknown, preparation calls
+`renderer.initTexture`. Pass a `submit(meshes)` generator
 to handle mesh compilation and uploads together, yielding each texture as
 it is submitted. Exclude `art.meshes` from general geometry preparation
 when using this callback. Material-only attachments use the texture path.

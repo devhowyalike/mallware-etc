@@ -11,12 +11,21 @@ import type { VisitRecorder } from '@/core/scenes/timing.js'
 import { frameBudget, runViewSlice } from '@/three/slice.js'
 import { visibleMeshes } from '@/three/visibility.js'
 
-// Stock Three initializes geometry on first draw. Extended renderers can
-// submit buffers early and check residency in the current WebGL context.
-type Renderer = WebGLRenderer & {
-  initGeometry?: (mesh: Mesh) => void
+export type TextureRenderer = Pick<WebGLRenderer, 'initTexture'> & {
+  properties?: Pick<WebGLRenderer['properties'], 'get'>
   textureReady?: (texture: Texture) => boolean
 }
+
+export function textureReady(renderer: TextureRenderer, texture: Texture) {
+  if (renderer.textureReady) return renderer.textureReady(texture)
+  // Stock WebGLTextures records the uploaded version per context. Disposal
+  // and context restoration clear it. An unknown version still needs initTexture.
+  const record = renderer.properties?.get(texture) as { __version?: number } | undefined
+  return record?.__version === texture.version
+}
+
+// Stock Three initializes geometry on first draw.
+type Renderer = WebGLRenderer & TextureRenderer & { initGeometry?: (mesh: Mesh) => void }
 
 type Preparation = {
   opening?: boolean
@@ -188,10 +197,8 @@ function* submit(
     yield
   }
   for (const item of meshUploads(resources)) {
-    // Use Three's own per-context residency check. Disposal, context loss and
-    // texture updates invalidate it without a second cache to synchronize.
     if (item instanceof Texture) {
-      if (renderer.textureReady?.(item)) continue
+      if (textureReady(renderer, item)) continue
     } else if (!renderer.initGeometry) continue
     const visit = timings?.visit
     const start = visit?.start()
