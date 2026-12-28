@@ -1,7 +1,12 @@
-import type { Mesh, Texture } from 'three'
-import { frameBudget, runViewSlice } from '@/three/slice.js'
+import {
+  type PreparationStep,
+  runViewSlice,
+  shadersPending,
+  sleepingBudget,
+  waitForShaders,
+} from '@/three/slice.js'
 
-type Steps = Iterator<Mesh | Texture | undefined, void>
+type Steps = Iterator<PreparationStep, void>
 
 export type AreaResource = {
   prepare: () => Steps
@@ -53,7 +58,19 @@ function start(queue: Task[], download: boolean, retry = false) {
   }
 }
 
-function advance(queue: Task[]) {
+// Let siblings submit their work while an earlier task waits for the driver.
+function advance(...queues: Task[][]) {
+  let pending: ReturnType<typeof step>
+  for (const queue of queues) {
+    const next = step(queue)
+    if (next && next.value !== shadersPending) return next
+    pending ??= next
+  }
+  return pending
+}
+
+function step(queue: Task[]) {
+  let pending: IteratorYieldResult<typeof shadersPending> | undefined
   for (let i = 0; i < queue.length; i++) {
     const task = queue[i]
     try {
@@ -62,7 +79,11 @@ function advance(queue: Task[]) {
       if (!task.resource.load && task.resource.ready && !task.resource.ready()) continue
       if (task.state === 'ready') task.state = task.resource.prepare()
       const next = task.state.next()
-      if (!next.done) return next
+      if (!next.done) {
+        if (next.value !== shadersPending) return next
+        pending = { done: false, value: next.value }
+        continue
+      }
       // Completed tasks never retry. Keep waiting and failed siblings in order.
       queue.splice(i--, 1)
     } catch (error) {
@@ -70,6 +91,7 @@ function advance(queue: Task[]) {
       console.warn('Unable to prepare area buffers', error)
     }
   }
+  return pending
 }
 
 // Keep paused iterators by layout. Asset replacement discards all of them.
@@ -104,10 +126,9 @@ export function areaPreparation<Key, Assets>(plan: (key: Key) => AreaPlan) {
       begin(download)
       start(current.idle, download)
     }
-    return runViewSlice(
-      () =>
-        advance(current.arrival) ??
-        (arrivalOnly ? undefined : (advance(current.progressive) ?? advance(current.idle)))
+    const { arrival, progressive, idle } = current
+    return runViewSlice(() =>
+      arrivalOnly ? advance(arrival) : advance(arrival, progressive, idle)
     )
   }
 
@@ -120,13 +141,12 @@ export function areaPreparation<Key, Assets>(plan: (key: Key) => AreaPlan) {
       start(current.arrival, false, true)
       start(current.progressive, download, true)
       for (const task of current.idle) if (task.state === 'failed') task.state = 'waiting'
-      const checkpoint = frameBudget(6)
-      while (
-        token === foreground &&
-        active() &&
-        (advance(current.arrival) || advance(current.progressive))
-      )
-        await checkpoint()
+      const { checkpoint, sleep } = sleepingBudget(6)
+      while (token === foreground && active()) {
+        const next = advance(current.arrival, current.progressive)
+        if (!next) break
+        await (next.value === shadersPending ? sleep(waitForShaders) : checkpoint())
+      }
     } finally {
       if (foreground === token) foreground = undefined
     }

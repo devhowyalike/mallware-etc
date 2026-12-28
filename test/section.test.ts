@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Texture, type WebGLRenderer } from 'three'
 import { createNetwork } from '@/core'
-import { stagedSection } from '@/three'
+import { shadersPending, stagedSection } from '@/three'
 
 test('a gallery visit resumes one resident build and preview for the selected camera', async (t) => {
   let now = 0
@@ -106,4 +106,34 @@ test('a failed idle build keeps its download for a direct visit and waits to ret
   assert.ok(section.ready('winter'))
   assert.equal(downloads, 1)
   assert.equal(builds, 2)
+})
+
+test('a preview waiting on links lends its idle frame without losing its place', async () => {
+  const renderer = { shadowMap: { enabled: false } } as WebGLRenderer
+  const network = createNetwork()
+  const job = { key: 'gallery', run: async () => 1 }
+  let previews = 0
+  let linking = true
+  const { section } = stagedSection({
+    network,
+    job,
+    renderer,
+    key: (year: string) => year,
+    build: async () => ({}),
+    *preview() {
+      previews++
+      yield new Texture()
+      while (linking) yield shadersPending
+    },
+  })
+  await network.need(job.key, job.run)
+  await section.prepare('fall')
+  assert.ok(section.preload?.('fall', true))
+  assert.equal(section.preload?.('fall', true), false)
+  assert.equal(section.preload?.('fall', true), false)
+  assert.ok(!section.ready('fall'))
+  linking = false
+  section.preload?.('fall', true)
+  assert.ok(section.ready('fall'))
+  assert.equal(previews, 1)
 })
