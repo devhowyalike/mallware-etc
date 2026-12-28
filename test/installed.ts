@@ -9,7 +9,7 @@ import { createServer } from 'vite'
 
 // An external app should work without access to our checkout, aliases or build tools.
 test('the npm package supports core-only, Three.js and server-rendered Svelte consumers', async (t) => {
-  const cwd = mkdtempSync(join(tmpdir(), 'mallware-consumer-'))
+  const cwd = mkdtempSync(join(tmpdir(), 'mallware-etc-consumer-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const result = execFileSync('npm', [
     'pack',

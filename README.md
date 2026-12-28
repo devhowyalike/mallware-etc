@@ -1,8 +1,23 @@
-# Mallware
+# Mallware Etc.
 
-Mallware is a TypeScript framework for exploring a place in different years. You supply the rooms, artwork, history and rules for walking. Mallware resolves each room's available years, coordinates visits and downloads, and moves the camera.
+Mallware Etc. was inspired by virtual mall open worlds.
 
-## Try GET BUSY
+Build a 3D walkthrough that lets visitors explore the same place in different years. You supply the rooms, artwork and history. The TypeScript framework handles travel between them.
+
+## Features
+
+- **Year selection** remembers the visitor's preferred year when a room is only available in another era.
+- **Connected rooms** let visitors walk through a doorway or jump to a destination with a preset camera view.
+- **Floors, stairs and collision detection** keep the camera at eye level and let visitors slide along walls.
+- **Background loading** preloads nearby destinations, shares in-flight downloads, respects Data Saver and retries failed artwork on a later visit.
+- **Keyboard, pointer, touch and gamepad helpers** turn input into movement and actions you can customize.
+- **Three.js helpers** handle camera framing, adaptive quality, instancing, visibility and mirror passes.
+- **Optional Svelte controls** provide a floor plan, destination buttons, a year picker, loading screens and history dialogs.
+- **Typed place definitions** catch unknown destinations and unsupported years during development.
+
+## Try the GET BUSY starter example
+
+GET BUSY is a small, fictional building included with Mallware Etc. Its two rooms and three steps show how to connect walking and year selection in one scene.
 
 Use Node.js 24 and npm. From the repository root, run
 
@@ -11,7 +26,7 @@ npm ci
 npm run dev
 ```
 
-Open the address printed by Vite. Choose 1975 and walk through the doorway. The gallery only exists in 1999. Walk back to see the atrium in 1975 again. The [starter guide](docs/starter.md) explains the controls, the stairs and how to add another room.
+Open the address printed by Vite. Choose 1975 in the atrium and walk up the stairs. The gallery opens in 1999, its only available year. Walk back to see the atrium in 1975 again. The [starter guide](docs/starter.md) explains the controls, the stairs and how to add another room.
 
 ## Use the package in another project
 
@@ -56,4 +71,4 @@ The [walkthrough guide](docs/framework.md) connects the place to a scene and a c
 
 In this checkout `@/core`, `@/three` and `@/svelte` resolve to the library sources. `@/starter/` belongs to the demo. The package build rewrites internal imports to relative paths. Consumers need no project aliases.
 
-Mallware originated in [Neshaminy Mall 3D](https://github.com/devhowyalike/neshaminy-mall-3d). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Mallware Etc. originated in [Neshaminy Mall 3D](https://github.com/devhowyalike/neshaminy-mall-3d). See [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -1,7 +1,7 @@
 {
   "name": "mallware-etc",
   "version": "0.1.0",
-  "description": "Build walkable places with linked rooms, changing years and on-demand artwork.",
+  "description": "Mallware Etc. is a TypeScript framework for walkable places with linked rooms, changing years and on-demand artwork.",
   "author": "Yameen",
   "license": "Apache-2.0",
   "repository": {
