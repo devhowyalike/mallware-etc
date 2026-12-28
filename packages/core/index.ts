@@ -1,3 +1,4 @@
+export { pointerControls } from '@/core/input/controls.js'
 export { createGamepadReader, pollGamepads, readStick } from '@/core/input/gamepad.js'
 export { modified, movementKeys } from '@/core/input/keyboard.js'
 export { pointerDrag } from '@/core/input/pointer.js'

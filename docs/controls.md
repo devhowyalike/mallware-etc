@@ -22,3 +22,19 @@ GET BUSY uses [server rendering](../apps/starter/entry-server.ts) to put its ini
 The components leave styling to each app. GET BUSY has a [separate stylesheet](../apps/starter/style.css).
 
 Run `node --import tsx --test test/starter.test.ts` to exercise the production page, its markup before JavaScript runs and the development server.
+
+## Pointer movement and hints
+
+Use `pointerControls` from `mallware-etc/core` with a canvas, hit testing
+and action callbacks. Set drag and pointer lock sensitivity independently.
+Call `reset()` when input is interrupted and `dispose()` on unmount.
+
+The `Joystick` component from `mallware-etc/svelte` accepts a reactive
+`stick` with `x`, `y` and a nullable pointer ID. Supply a label, an ID for
+styling, a movement radius in pixels and an optional hint snippet. Apply
+`touch-action: none` to the joystick and style its child span as the knob.
+
+Use `createHint` with a reactive preference and shared dismissal set.
+Attach its timer to the visible row to pause expiry on hover and focus.
+Call `promptGrace` with the hint and a duration lookup in seconds to
+retain an action briefly when the visitor turns away.
