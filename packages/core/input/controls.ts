@@ -1,4 +1,5 @@
 import { pointerDrag } from '@/core/input/pointer.js'
+
 export function pointerControls<T>(
   canvas: HTMLCanvasElement,
   {
@@ -32,6 +33,28 @@ export function pointerControls<T>(
   const locked = () => document.pointerLockElement === canvas
   const controller = new AbortController()
   const { signal } = controller
+  const view = document.defaultView
+  let hover: PointerEvent | undefined
+  let pending: number | undefined
+  function checkHover() {
+    pending = undefined
+    const event = hover
+    hover = undefined
+    if (event && !locked()) canvas.classList.toggle(hoverClass, !!targetAt(event))
+  }
+  function cancelHover() {
+    if (pending !== undefined) view?.cancelAnimationFrame(pending)
+    pending = undefined
+    hover = undefined
+  }
+  function clearHover() {
+    cancelHover()
+    canvas.classList.remove(hoverClass)
+  }
+  function resetPointer() {
+    clearHover()
+    drag.reset()
+  }
   function pointerLook(dx: number, dy: number, sensitivity: number) {
     look(dx * sensitivity, (inverted() ? -dy : dy) * sensitivity)
   }
@@ -40,6 +63,7 @@ export function pointerControls<T>(
     'pointerdown',
     (e) => {
       if (drag.active || e.button !== 0) return
+      cancelHover()
       if (locked()) {
         lockedAction()
         return
@@ -54,8 +78,14 @@ export function pointerControls<T>(
     'pointermove',
     (e) => {
       if (locked()) return
-      if (!drag.active && e.pointerType === 'mouse')
-        canvas.classList.toggle(hoverClass, !!targetAt(e))
+      // Only the last hover position can change the next painted cursor.
+      // Drags and taps still use every input event.
+      if (!drag.active && e.pointerType === 'mouse') {
+        hover = e
+        if (view) pending ??= view.requestAnimationFrame(checkHover)
+        else checkHover()
+        return
+      }
       const delta = drag.move(e)
       if (!delta) return
       pointerLook(delta.x, delta.y, dragSensitivity)
@@ -70,6 +100,7 @@ export function pointerControls<T>(
     (e) => {
       if (!drag.tap(e)) return
       const target = targetAt(e)
+      if (e.pointerType === 'mouse') canvas.classList.toggle(hoverClass, !!target)
       if (target) activate(target)
       else if (e.pointerType === 'mouse' && canvas.requestPointerLock) {
         // Drag look remains available when a host frame denies pointer lock.
@@ -79,6 +110,7 @@ export function pointerControls<T>(
     { signal }
   )
   const cancel = (e: PointerEvent) => drag.reset(e.pointerId)
+  canvas.addEventListener('pointerleave', clearHover, { signal })
   canvas.addEventListener('pointercancel', cancel, { signal })
   canvas.addEventListener('lostpointercapture', cancel, { signal })
   document.addEventListener(
@@ -91,13 +123,19 @@ export function pointerControls<T>(
     },
     { signal }
   )
-  document.addEventListener('pointerlockchange', reset, { signal })
+  document.addEventListener(
+    'pointerlockchange',
+    () => {
+      clearHover()
+      reset()
+    },
+    { signal }
+  )
   return {
-    reset: () => drag.reset(),
+    reset: resetPointer,
     dispose() {
       controller.abort()
-      drag.reset()
-      canvas.classList.remove(hoverClass)
+      resetPointer()
     },
   }
 }

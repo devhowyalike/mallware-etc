@@ -27,6 +27,8 @@ Run `node --import tsx --test test/starter.test.ts` to exercise the production p
 
 Use `pointerControls` from `mallware-etc/core` with a canvas, hit testing
 and action callbacks. Set drag and pointer lock sensitivity independently.
+Hover checks use the latest mouse position once per frame. Read coordinates
+from the event in `targetAt`. Taps and drags are handled immediately.
 Call `reset()` when input is interrupted and `dispose()` on unmount.
 
 Bind a reactive stick to `Joystick` so the component can update its axes and
