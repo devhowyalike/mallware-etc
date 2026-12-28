@@ -40,6 +40,18 @@ test('a visitor can inspect a visible display and leave zoom with reduced motion
   assert.equal(camera.zoom, 1)
 })
 
+test('interrupting a turn toward a display preserves the new heading', () => {
+  const player = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }
+  const focus = setupFocus(player, new PerspectiveCamera())
+  focus.focusOn({ x: 4, y: 1, z: -1 })
+  assert.ok(focus.advance(0.1, false))
+  player.yaw += 0.2
+  const manual = { ...player }
+  assert.ok(!focus.advance(0.1, true))
+  assert.ok(!focus.advance(0.1, false))
+  assert.deepEqual(player, manual)
+})
+
 test('mesh picking respects parent visibility and caller-supplied reach for 3D objects', () => {
   const camera = new PerspectiveCamera()
   const group = new Group()
