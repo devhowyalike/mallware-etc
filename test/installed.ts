@@ -22,8 +22,14 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
   const [pkg] = Object.values<{ filename: string; files: { path: string }[] }>(
     JSON.parse(result.toString())
   )
-  for (const { path } of pkg.files)
-    assert.match(path, /^(dist\/|package\.json$|README\.md$|LICENSE$|NOTICE$)/)
+  const documents = ['package.json', 'README.md', 'docs/mallware-etc.svg', 'LICENSE', 'NOTICE']
+  assert.deepEqual(
+    pkg.files
+      .map(({ path }) => path)
+      .filter((path) => !path.startsWith('dist/'))
+      .sort(),
+    documents.sort()
+  )
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
   execFileSync(
     'npm',

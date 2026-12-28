@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="-12 -12 2008 544" role="img" aria-labelledby="title" color="#d83080" fill="currentColor">
+  <title id="title">Mallware Etc.</title>
+  <defs>
+    <!-- The two A's share one arch and counter. The second has a wider stance. -->
+    <path id="a" fill-rule="evenodd" d="
+      M-103 202 -47 37 C-39 13 -22 0 0 0 S39 13 47 37
+      L103 202 H40 L28 167 H-28 L-40 202 Z
+      M-17 121 H17 L0 72 Z"/>
+    <path id="l" d="
+      M0 30 A30 30 0 0 1 30 0 H56 V128 Q56 136 64 136
+      H132 Q139 136 139 143 V202 H58 C21 202 0 177 0 139 Z"/>
+    <!-- One continuous opening across the wordmark. -->
+    <clipPath id="stripe">
+      <path d="M0 0 H1452 V72 H0 Z M0 81 H1452 V206 H0 Z"/>
+    </clipPath>
+  </defs>
+
+  <g transform="translate(0 172)" clip-path="url(#stripe)">
+    <path d="
+      M0 202 27 34 C30 13 46 0 66 0 C86 0 100 12 109 33
+      L138 107 170 32 C179 11 195 0 215 0 C240 0 256 18 258 42
+      L266 202 H206 L198 108 161 184 C156 197 149 204 138 204
+      S120 197 114 184 L80 108 68 202 Z"/>
+    <use xlink:href="#a" x="349"/>
+    <use xlink:href="#l" x="440"/>
+    <use xlink:href="#l" x="584"/>
+    <path d="
+      M697 42 C690 19 703 0 727 0 C744 0 755 10 760 28
+      L781 107 805 29 C811 9 820 0 834 0 S857 9 863 29
+      L887 107 907 28 C912 10 923 0 941 0 C965 0 978 19 971 42
+      L928 175 C922 195 909 204 891 204 S860 195 854 175
+      L834 110 812 175 C805 195 793 204 775 204 S744 195 738 175 Z"/>
+    <use xlink:href="#a" transform="translate(1040 0) scale(1.12 1)"/>
+    <path fill-rule="evenodd" d="
+      M1140 202 V0 H1237 C1275 0 1298 27 1298 68
+      Q1298 109 1267 128 L1316 202 H1244 L1204 139 V202 Z
+      M1204 56 H1218 A16 16 0 0 1 1234 72 H1204 Z"/>
+    <path d="
+      M1452 0 H1368 C1329 0 1304 30 1304 76 V126
+      C1304 172 1329 202 1368 202 H1452 V142 H1376
+      Q1364 142 1364 130 V128 H1452 V81 H1364 V72
+      Q1364 60 1376 60 H1452 Z"/>
+  </g>
+
+  <g transform="translate(1724 260) rotate(-10)">
+    <circle r="243" fill="none" stroke="currentColor" stroke-width="34"/>
+    <path d="
+      M-65 -94 H-146 C-182 -94 -205 -75 -213 -42 H-65 Z
+      M-216 -32 H-65 V16 H-154 Q-154 31 -141 31 H-65 V90 H-146
+      C-190 90 -216 61 -216 15 Z"/>
+    <path d="M-56 -94 H74 V-84 Q74 -56 57 -42 H-56 Z M-24 -32 H32 V90 H-24 Z"/>
+    <path d="
+      M66 -42 C78 -79 104 -94 149 -94 H190 Q203 -71 209 -42 Z
+      M60 -32 H125 Q118 -18 118 0 C118 26 122 35 140 35 H210
+      Q204 65 190 90 H138 C86 90 58 60 58 7 Q58 -16 60 -32 Z"/>
+  </g>
+</svg>

@@ -12,6 +12,7 @@
   "type": "module",
   "files": [
     "dist",
+    "docs/mallware-etc.svg",
     "NOTICE"
   ],
   "sideEffects": false,
