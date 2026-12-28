@@ -1,6 +1,6 @@
 # Three.js in a walkthrough
 
-[GET BUSY](starter.md) uses the upstream `three` package. Import objects, cameras and materials from `three` and the shared walkthrough helpers from `mallware-etc/three`. Install the same version of Three.js for your app and the framework. A second copy can break class identity checks and adds another renderer to the bundle.
+[GET BUSY](starter.md) uses Three.js. Import objects, cameras and materials from `three` and the shared walkthrough helpers from `mallware-etc/three`. Use a single copy of Three.js that satisfies the `peerDependencies` range in [package.json](../package.json). A second copy can break class identity checks and adds another renderer to the bundle.
 
 ## Choosing a view
 

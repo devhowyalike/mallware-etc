@@ -27,7 +27,7 @@ Mallware Etc. grew out of this reconstruction of Neshaminy Mall in Bensalem, Pen
 
 GET BUSY is the starter walkthrough included with Mallware Etc. Two rooms, a doorway and three steps show how to connect a floor plan to a 3D scene. The rooms use simple boxes so you can see how the geometry and walking rules fit together.
 
-Use Node.js 24 and npm. From the repository root, run
+Use npm and the Node.js version in the [verification workflow](.github/workflows/release.yml). From the repository root, run
 
 ```sh
 npm ci
@@ -38,23 +38,27 @@ Open the local address printed by Vite. Walk from the atrium into the gallery wi
 
 ## Use the package in another project
 
-Run `npm pack` here to build the library. The archive name includes the version from [package.json](package.json). Copy the archive into the other project and use the filename printed by npm. For example, a TypeScript walkthrough using version `0.1.0` can install it with
+Choose a tag from [GitHub Releases](https://github.com/devhowyalike/mallware-etc/releases) or use a local checkout. Run `npm ci` in the Mallware Etc. checkout first.
+
+From your app's root, set `mallware` to the checkout path. These commands build the library, save the versioned archive in `vendor/` and install it.
 
 ```sh
-npm install ./mallware-etc-0.1.0.tgz three@0.183.2
-npm install --save-dev @types/three@0.183.1
+mallware=../mallware-etc
+mkdir -p vendor
+archive=$(npm pack "$mallware" --pack-destination vendor --silent | tail -n 1)
+npm install "./vendor/$archive"
 ```
 
-Mallware Etc. has its own version independent of the apps that use it. For a local build, record the source commit with `git rev-parse HEAD` in the framework checkout. Commit the archive and lockfile in your app so a fresh install uses the same build.
+Commit the archive, package manifest and lockfile in your app so fresh installs use the same build. For a local build, record the framework commit with `git rev-parse HEAD` in the framework checkout.
 
-Choose the entry points you need. Your application supplies the peers, so the framework and your scene use the same Three.js classes.
+Install the peers for the entry points you use. See `peerDependencies` in the checkout's [package.json](package.json) for supported versions.
 
 | Import | Purpose | Peer |
 | --- | --- | --- |
 | `mallware-etc/core` | [Places and travel](docs/framework.md), [space and movement](docs/spatial-registry.md), downloads and [input](docs/input.md) | None |
-| `mallware-etc/three` | [Three.js walkthroughs](docs/three.md), cameras, visibility and rendering helpers | `three` 0.183.x |
+| `mallware-etc/three` | [Three.js walkthroughs](docs/three.md), cameras, visibility and rendering helpers | `three` and, for TypeScript, `@types/three` |
 | `mallware-etc/three/graphics-error` | Catch a graphics startup failure before the renderer downloads | None |
-| `mallware-etc/svelte` | [Controls](docs/controls.md) for floor plans, destinations, loading and dialogs | Svelte 5.61.1 or later in 5.x |
+| `mallware-etc/svelte` | [Controls](docs/controls.md) for floor plans, destinations, loading and dialogs | `svelte` |
 
 ## Make a concourse walkable
 
@@ -84,7 +88,7 @@ Call `view.draw()` on the returned view in your frame loop. To walk forward half
 
 ## Develop and verify
 
-- `npm run build` writes JavaScript modules, declarations and Svelte components to `dist/`. The archive contains the library, manifest, README with its logo, license, notice and any generated changelog.
+- `npm run build` writes JavaScript modules, declarations and Svelte components to `dist/`. The archive contains the library, manifest, README with its logo, license, notice and [changelog](CHANGELOG.md).
 - `npm run build:starter` writes the independent demo to `apps/starter/dist/`.
 - `npm run verify` checks formatting, types, both builds, unit tests, Chrome interactions and installation of the packed library in a temporary project. Install Google Chrome for the browser tests. Set `CI=true` to use SwiftShader.
 
