@@ -22,3 +22,47 @@ For multiple scenes, share a renderer between views and use the individual helpe
 | [Mirror batches](../packages/three/mirror-batches.ts) | Register world-space static meshes, moving roots or indexed reflection proxies. Call `prepare` for the reflection and `restore` afterward. Only the reflection proxy's draw range may change while the main pass is pending. |
 
 The [mirror crop](../packages/three/restrict-mirror.ts) bounds a reflection to the texels visible through its panes. The app supplies the panes and owns the render targets. The [graphics tests](../test/three-helpers.test.ts) check camera orientation, pass isolation, instance uploads and quality changes.
+
+## Attach a texture to an area
+
+Use [asset policies](framework.md#prepare-assets-for-a-location-or-floor)
+to select work. Create one set of attachments per mounted scene. Keys must
+match the names used by the plan and the URLs used for background jobs.
+
+```ts
+import { fileSource } from 'mallware-etc/core'
+import { areaPreparation, textureAssets } from 'mallware-etc/three'
+
+const art = textureAssets(
+  { mural: muralURL, trim: trimURL },
+  {
+    mural: { mesh: panel, bounds: panelWorldBounds },
+    trim: { material: () => makeSharedTrimMaterial() },
+  },
+  { open: fileSource(network), decode, renderer, camera, redraw }
+)
+const hall = areaPreparation((year: Year) =>
+  art.area({ arrival: [] }, plan.area('main', year))
+)
+```
+
+A mesh keeps its fallback and existing render callback. Its first real draw
+can demand the map even when idle downloads are disabled. The visibility
+check uses the target camera and optional world-space bounds. Pass a
+`sightLine(camera)` predicate for occlusion by the building. A material
+factory runs after decoding, so it can create several instances sharing
+the same material. The framework assigns the map and invalidates the shader.
+
+Use `art.owners` for readiness, visibility and preload calls. Call
+`art.beginVisit()` to allow failed loads to retry. Configure the area with
+`hall.configure(year, profile)` before use. Call `hall.idle(allowed)` on
+eligible frames and await `hall.prepare(allowed, current)` on placement.
+The caller waits for required owners first. The area drains resident work
+and stops when superseded. Keep a stable profile identity until replacing
+assets.
+
+By default, preparation calls `renderer.initTexture`. A renderer can supply
+`textureReady` to skip resident versions. Pass a `submit(meshes)` generator
+to handle mesh compilation and uploads together, yielding each texture as
+it is submitted. Exclude `art.meshes` from general geometry preparation
+when using this callback. Material-only attachments use the texture path.

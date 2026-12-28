@@ -78,3 +78,47 @@ In GET BUSY, try `tour.setYear('1975')`. Walk into the gallery to see its only a
 For a place with multiple scenes or custom transitions, pass your place to `createTravel` and connect the resulting agent to a `createNetwork` instance and the sections you own. Attach a `VisitRecorder` to a network for timing information. Each walkthrough owns its file cache and visit state. Use `createView` directly to supply your own frame loop.
 
 Import `GraphicsStartupError` from `mallware-etc/three/graphics-error` to handle failures before loading the renderer. The [boundary tests](../test/boundaries.test.ts) check source imports. The [browser tests](../test/starter.test.ts) cover year fallback, independent canvases and recovery from a failed download. The [installation test](../test/installed.ts) exercises the packaged version.
+
+## Prepare assets for a location or floor
+
+Use `assetPlan` from `mallware-etc/core` with the locations and year resolver
+returned by `definePlace`. Give each location a floor ID and an optional
+`assets` array. Put resources used across rooms in the floor table once.
+Every floor needs an entry, even if its list is empty.
+
+```ts
+const floors = {
+  main: [{ name: 'mural', year: '2000', idle: 'warm',
+           arrival: 'progressive', switch: 'visible' }],
+  upper: [],
+} as const
+const plan = assetPlan(place.locations, floors, place.locationYear)
+```
+
+The name identifies a resource owner. Omit the year for all local layouts.
+Use a distinct name for each independently decoded variant. The plan selects
+work without starting requests or changing scene state.
+
+- `plan.background` lists unique names and years for optional network jobs.
+  Location declarations precede floor declarations. Idle `none` skips this
+  list. Both `download` and `warm` allow a background job.
+- `plan.at(id, year)` combines location and floor declarations after resolving
+  the year. Use `plan.required(id, year, 'arrival')` for section detail jobs
+  and preparation. Only `await` holds arrival. Leave `progressive` work to
+  the area scheduler and visible demand.
+- On a live switch, call `plan.required(id, year, 'switch', visible)` after
+  framing the target camera. The callback receives the asset name for each
+  `visible` policy. Return true to wait for it. Check that the switch is
+  still current after loading and before submitting the prepared view.
+- `plan.area('main', year)` includes the floor and its locations. It returns
+  active names and idle names for other years marked `warm`. Use
+  `areaAssets(declarations, year)` for a single list. The
+  [Three.js helpers](three.md) can bind and submit these textures during
+  allowed idle frames without changing the visible layout.
+
+For optional work, `visitAsset(load, onFailure)` shares a promise between
+`preload()` callers. Have `load` use the same network key as the background
+job and resolve after binding the result. Keep a fallback visible on failure.
+`ready()` reports success. Call `beginVisit()` at the next visit to allow a
+retry. Pending requests and successful results survive this call. Use a
+separate owner per mounted scene.
