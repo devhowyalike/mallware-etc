@@ -108,12 +108,21 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     `
     import { createCalendar, definePlace } from 'mallware-etc/core'
     import { createWalkthrough } from 'mallware-etc/three'
-    import { HistoryDialog } from 'mallware-etc/svelte'
+    import { HistoryDialog, Joystick, createHint, promptGrace } from 'mallware-etc/svelte'
+    import { createWalkthroughSession, createNetwork, createAudioLoop, pointerControls, FrameLog, sceneLayout, constructionBudget } from 'mallware-etc/core'
+    import { ktx2Batch, setupFocus, DestinationSelector, mirrorPasses, solidFaces, traceRender } from 'mallware-etc/three'
     const place = definePlace({
       calendar: createCalendar(['1975', '1999']),
       start: 'hall',
       locations: { hall: { years: ['1975'], label: 'Hall', section: 'main' } }
     })
+    const session = createWalkthroughSession({
+      place, network: createNetwork(),
+      sections: {main: {jobs: () => [], ready: () => true, async prepare() {}}},
+      frame() {}
+    })
+    session.travel.plan('hall', '1999')
+    session.dispose()
     place.arrival('hall', '1999')
     // @ts-expect-error Destinations remain literal after declaration generation.
     place.arrival('unknown', '1975')
@@ -167,7 +176,10 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     join(cwd, 'entry.js'),
     `
     import { render } from 'svelte/server'
-    import { HistoryDialog } from 'mallware-etc/svelte'
+    import { HistoryDialog, Joystick } from 'mallware-etc/svelte'
+    export const joystick = render(Joystick, {
+      props: { label: 'Move through gallery', stick: { x: 0, y: 0, pointer: null } }
+    }).body
     export const html = render(HistoryDialog, { props: { title: 'Hall', paragraphs: ['Welcome'] } }).body
   `
   )
@@ -180,7 +192,8 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     ssr: { noExternal: ['mallware-etc'] },
   })
   try {
-    const { html } = await server.ssrLoadModule('/entry.js')
+    const { html, joystick } = await server.ssrLoadModule('/entry.js')
+    assert.match(joystick, /aria-label="Move through gallery"/)
     assert.match(html, /<h2[^>]*>Hall<\/h2>/)
     assert.match(html, /<p>Welcome<\/p>/)
   } finally {

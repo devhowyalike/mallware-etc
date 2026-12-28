@@ -3,9 +3,10 @@ import type { Walkable } from '@/core/movement.js'
 import type { Place, Years } from '@/core/place.js'
 import type { Section } from '@/core/scenes/builder.js'
 import type { Routes } from '@/core/scenes/queue.js'
+import { createWalkthroughSession } from '@/core/scenes/session.js'
 import type { Arrival, Point } from '@/core/spatial/coordinates.js'
-import { createTravel, SupersededVisit } from '@/core/travel/agent.js'
-import { browserConnection, createNetwork, type Network } from '@/core/travel/network.js'
+import { SupersededVisit } from '@/core/travel/agent.js'
+import { createNetwork, type Network } from '@/core/travel/network.js'
 import { createView } from '@/three/view.js'
 
 export type Visit<Id, Year> = {
@@ -59,7 +60,7 @@ export function createWalkthrough<
   const controller = new AbortController()
   const { signal } = controller
   const network = createNetwork()
-  let frame: number | undefined
+  let schedule: (() => void) | undefined
   let last = 0
   // Release the caller as soon as another request wins, even if a loader
   // is still waiting on a download shared with the next destination.
@@ -74,14 +75,12 @@ export function createWalkthrough<
   // A static scene only needs a frame on invalidation. Continuous input
   // polling uses the same frame, before the pending draw.
   function requestDraw() {
-    if (!signal.aborted) frame ??= requestAnimationFrame(render)
+    schedule?.()
   }
   function render(now: number) {
-    frame = undefined
     if (update) {
       update(Math.min((now - last) / 1000, 0.05))
       last = now
-      requestDraw()
     }
     if (!signal.aborted && !travel.state.loading) view.draw()
   }
@@ -108,8 +107,17 @@ export function createWalkthrough<
   }
   const model = built
   const { routes } = place
-  const travel = createTravel(place)({ network, sections: model.sections, routes })
-  browserConnection()?.addEventListener?.('change', travel.connectionChanged, { signal })
+  const session = createWalkthroughSession({
+    place,
+    network,
+    sections: model.sections,
+    routes,
+    frame: render,
+    continuous: !!update,
+  })
+  const { travel } = session
+  schedule = session.invalidate
+  schedule()
 
   // Change the preference and player position only after preparation succeeds.
   // A newer request or disposal can arrive at the await boundary.
@@ -176,8 +184,7 @@ export function createWalkthrough<
     if (signal.aborted) return
     supersede()
     controller.abort()
-    if (frame !== undefined) cancelAnimationFrame(frame)
-    travel.dispose()
+    session.dispose()
     try {
       model.dispose?.()
     } finally {

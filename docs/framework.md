@@ -151,3 +151,36 @@ For optional diagnostics, `refreshInterval` estimates the display cadence,
 program objects. Supply a pose and year label resolver to `FrameLog` for
 CSV recording. `traceRender` from `mallware-etc/three` observes first
 draws and uploads during recording. Call its cleanup function when done.
+
+## Supply a custom frame loop
+
+For an existing renderer or a place with several scenes, use
+`createWalkthroughSession` with a frame callback and prepared sections.
+This form leaves camera placement, input bindings and drawing to the host.
+
+```ts
+import { createNetwork, createWalkthroughSession } from 'mallware-etc/core'
+
+const session = createWalkthroughSession({
+  place,
+  network: createNetwork(),
+  sections,
+  continuous: true,
+  frame(now) {
+    updateControls(now)
+    if (!session.layout.pending) drawScene()
+  }
+})
+session.start()
+```
+
+Start after the initial resources are ready. The session draws once
+synchronously. With `continuous` off, call `invalidate()` for later frames.
+Use `session.travel` to plan visits and `session.layout` to prepare live
+changes. Supply `redraw` if your renderer tracks its own dirty flag.
+`dispose()` cancels the scheduled frame, disconnects network listeners
+and retires travel and layout work. Use `session.signal` for other
+listeners tied to this lifetime. The host owns the renderer and scenes.
+
+The managed `createWalkthrough` in `mallware-etc/three` uses this same
+session internally and creates the view and supplies its frame callback.
