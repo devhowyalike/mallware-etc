@@ -20,7 +20,7 @@ export function textureReady(renderer: TextureRenderer, texture: Texture) {
   if (renderer.textureReady) return renderer.textureReady(texture)
   // Stock WebGLTextures records the uploaded version per context. Disposal
   // and context restoration clear it. An unknown version still needs initTexture.
-  const record = renderer.properties?.get(texture) as { __version?: number } | undefined
+  const record = renderer.properties?.get?.(texture) as { __version?: number } | undefined
   return record?.__version === texture.version
 }
 

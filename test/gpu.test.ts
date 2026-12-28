@@ -74,6 +74,11 @@ test('a gallery prepares shader batches, resident maps and new programs in order
   }
   assert.deepEqual(run(), [undefined, undefined, map, undefined, undefined])
   assert.deepEqual(calls, ['batch 12', 'batch 1', 'texture', 'query', 'query'])
+  // An unrecognized renderer record is no reason to skip an upload.
+  const properties = { get: () => ({ version: map.version }) }
+  Object.assign(renderer, { properties })
+  assert.deepEqual(run(true), [undefined, undefined, map])
+  Object.assign(properties, { get: () => assert.fail('the renderer owns its residency check') })
   Object.assign(renderer, {
     textureReady: () => true,
     initGeometry(mesh: Mesh) {
@@ -81,6 +86,8 @@ test('a gallery prepares shader batches, resident maps and new programs in order
     },
   })
   assert.deepEqual(run(true), [undefined, undefined, ...panels])
+  Object.assign(renderer, { textureReady: () => false })
+  assert.deepEqual(run(true), [undefined, undefined, panels[0], map, ...panels.slice(1)])
 })
 
 test('incomplete images, depth and pass targets stay out of texture uploads', () => {

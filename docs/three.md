@@ -69,6 +69,13 @@ to handle mesh compilation and uploads together, yielding each texture as
 it is submitted. Exclude `art.meshes` from general geometry preparation
 when using this callback. Material-only attachments use the texture path.
 
+The stock check reads Three.js's internal `__version` record without
+maintaining a second cache. It is an optimization. A missing record or
+an unrecognized version leaves the upload decision to Three.js. When
+updating the peer dependency, run the Chrome tests for warm, changed and
+disposed maps. A custom `textureReady` takes precedence for both meshes
+and material-only attachments.
+
 ## Prepare a view before its first draw
 
 ```ts
