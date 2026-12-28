@@ -1,7 +1,7 @@
 {
   "name": "mallware-etc",
   "version": "0.1.0",
-  "description": "Mallware Etc. is a TypeScript framework for creating walkable 3D mall spaces with Three.js.",
+  "description": "Mallware Etc. is a TypeScript framework for creating explorable 3D mall spaces with Three.js.",
   "author": "Yameen",
   "license": "Apache-2.0",
   "repository": {

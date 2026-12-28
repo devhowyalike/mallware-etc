@@ -2,7 +2,7 @@
   <img src="docs/mallware-etc.svg" alt="Mallware Etc." width="640">
 </h1>
 
-Mallware Etc. is a TypeScript framework for creating walkable 3D mall spaces. It was inspired by virtual mall open worlds.
+Mallware Etc. is a TypeScript framework for creating explorable 3D mall spaces. It was inspired by virtual mall open worlds.
 
 Build your storefronts, concourses and food courts in Three.js. Define where visitors can walk, how the floors connect and what they can see when they step inside a store. The framework handles movement, navigation and loading as visitors explore.
 
