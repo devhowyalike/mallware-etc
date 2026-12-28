@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/devhowyalike/mallware-etc/compare/0.1.2...0.2.0) (2026-12-28)
+
+
+### Features
+
+* **travel:** prepare location and shared floor assets by year ([ae264d8](https://github.com/devhowyalike/mallware-etc/commit/ae264d8f23f25344d027fd0a9d34add641bdbdc5))
+
 ## [0.1.2](https://github.com/devhowyalike/mallware-etc/compare/0.1.1...0.1.2) (2026-12-28)
 
 
