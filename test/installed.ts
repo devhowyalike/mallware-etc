@@ -121,8 +121,13 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     const session = createWalkthroughSession({
       place, network: createNetwork(),
       sections: {main: {jobs: () => [], ready: () => true, async prepare() {}}},
-      frame() {}
+      hold: () => false,
+      update(seconds) { seconds.toFixed() },
+      frame(now, seconds, elapsedMs) { [now, seconds, elapsedMs].map(value => value.toFixed()) },
+      resize() {},
+      redraw() {}
     })
+    session.resize()
     session.travel.plan('hall', '1999')
     session.dispose()
     place.arrival('hall', '1999')

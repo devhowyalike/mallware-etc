@@ -61,7 +61,6 @@ export function createWalkthrough<
   const { signal } = controller
   const network = createNetwork()
   let schedule: (() => void) | undefined
-  let last = 0
   // Release the caller as soon as another request wins, even if a loader
   // is still waiting on a download shared with the next destination.
   let sequence = 0
@@ -77,11 +76,7 @@ export function createWalkthrough<
   function requestDraw() {
     schedule?.()
   }
-  function render(now: number) {
-    if (update) {
-      update(Math.min((now - last) / 1000, 0.05))
-      last = now
-    }
+  function render() {
     if (!signal.aborted && !travel.state.loading) view.draw()
   }
   function pose(id: Id, selected: Year) {
@@ -113,6 +108,8 @@ export function createWalkthrough<
     sections: model.sections,
     routes,
     frame: render,
+    update,
+    maxDeltaSeconds: 0.05,
     continuous: !!update,
   })
   const { travel } = session

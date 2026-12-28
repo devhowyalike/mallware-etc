@@ -166,11 +166,12 @@ const session = createWalkthroughSession({
   network: createNetwork(),
   sections,
   continuous: true,
-  frame(now) {
-    updateControls(now)
-    if (!session.layout.pending) drawScene()
-  }
+  hold: () => placingVisitor,
+  update: seconds => updateControls(seconds),
+  resize: () => resizeViewport(),
+  frame: () => drawScene()
 })
+window.addEventListener('resize', session.resize, { signal: session.signal })
 session.start()
 ```
 
@@ -178,6 +179,18 @@ Start after the initial resources are ready. The session draws once
 synchronously. With `continuous` off, call `invalidate()` for later frames.
 Use `session.travel` to plan visits and `session.layout` to prepare live
 changes. Supply `redraw` if your renderer tracks its own dirty flag.
+`update(seconds, now)` runs before drawing, even while a layout change
+holds the last frame. Return true from `hold` to suspend both callbacks
+during placement. The clock advances while held, so movement resumes
+without catching up. The first delta is zero. `maxDeltaSeconds` limits
+motion steps to 0.1 seconds by default. `frame(now, seconds, elapsedMs)`
+also receives the raw frame interval for diagnostics and adaptive quality.
+
+Call `session.resize()` when the viewport changes. During a hold or
+layout change the session defers the resize until drawing resumes.
+Read the current dimensions inside the callback. For on-demand rendering,
+invalidate when the hold ends.
+
 `dispose()` cancels the scheduled frame, disconnects network listeners
 and retires travel and layout work. Use `session.signal` for other
 listeners tied to this lifetime. The host owns the renderer and scenes.
