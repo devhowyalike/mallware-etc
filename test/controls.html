@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Gallery controls</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+      main { margin-left: 270px }
+      #stick { width: 100px; height: 100px; touch-action: none }
+      #walkthrough-stats { position: fixed; top: 0; left: 0; width: 240px }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      import { mount } from 'svelte'
+      import Controls from './Controls.svelte'
+      mount(Controls, { target: document.body })
+    </script>
+  </body>
+</html>
