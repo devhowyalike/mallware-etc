@@ -148,3 +148,15 @@ and `prepare` and `restore` for reflection-specific instance selection.
 Call the same restore callback after rendering if it mutates the scene.
 Use `reflected` for first-view selection, `setScale` for target resolution
 and `release` to free the target allocations.
+
+## Batching
+
+Use `materialBatches` with an ordered list of sections and your geometry merge
+function. The resulting ranges count indices or non-indexed vertices per
+section. Use `shaderPair` for mixed regular and instanced draws.
+
+Supply `instanceBatch` with meshes sized for all placements. For each pass,
+add visible indices to `direct` or the optional `reflected` list, then call
+`finish()` even for an empty selection. Pass the eye position to `add` for
+distance selection or force full or reduced detail. The two thresholds
+prevent flicker. Use `withShadowMap` only for synchronous rendering work.

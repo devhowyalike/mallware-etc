@@ -213,6 +213,21 @@ function* submit(
   }
 }
 
+// Restore the renderer before the next draw, including when compilation fails.
+export function withShadowMap<T>(
+  renderer: Pick<WebGLRenderer, 'shadowMap'>,
+  enabled: boolean,
+  draw: () => T
+): T {
+  const previous = renderer.shadowMap.enabled
+  renderer.shadowMap.enabled = enabled
+  try {
+    return draw()
+  } finally {
+    renderer.shadowMap.enabled = previous
+  }
+}
+
 // A hidden view and a visit consume the same iterator. Keep at most one
 // camera/layout alive, and never hold a renderer setting across a yield.
 export function stagedView(renderer: Pick<WebGLRenderer, 'shadowMap'>, shadows: boolean) {
@@ -226,21 +241,19 @@ export function stagedView(renderer: Pick<WebGLRenderer, 'shadowMap'>, shadows: 
   }
 
   function advance(id: string, start: () => ReturnType<typeof firstViewSteps>) {
-    const previous = renderer.shadowMap.enabled
-    renderer.shadowMap.enabled = shadows
-    try {
-      if (key !== id) {
-        steps = start()
-        key = id
+    return withShadowMap(renderer, shadows, () => {
+      try {
+        if (key !== id) {
+          steps = start()
+          key = id
+        }
+        if (steps) runViewSlice(nextStep)
+        return !!steps
+      } catch (error) {
+        clear()
+        throw error
       }
-      if (steps) runViewSlice(nextStep)
-      return !!steps
-    } catch (error) {
-      clear()
-      throw error
-    } finally {
-      renderer.shadowMap.enabled = previous
-    }
+    })
   }
   function clear() {
     key = undefined

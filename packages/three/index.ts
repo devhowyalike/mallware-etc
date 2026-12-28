@@ -1,4 +1,5 @@
 export { type AreaPlan, type AreaResource, areaPreparation } from '@/three/area.js'
+export { instanceBatch, materialBatches, shaderPair } from '@/three/batches.js'
 export { fitWidth, setCameraPose } from '@/three/camera.js'
 export { pickIntersection, pickVisibleMesh, setupFocus } from '@/three/focus.js'
 export {
@@ -10,6 +11,7 @@ export {
   prepareFirstView,
   prepareMeshes,
   stagedView,
+  withShadowMap,
 } from '@/three/gpu.js'
 export { GraphicsStartupError } from '@/three/graphics-error.js'
 export { drawList } from '@/three/instances.js'
