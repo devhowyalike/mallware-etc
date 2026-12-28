@@ -1,3 +1,12 @@
+export { createAudioLoop } from '@/core/audio.js'
+export {
+  type FrameDisplay,
+  FrameLog,
+  ProgramStats,
+  programName,
+  refreshInterval,
+  summarizeFrames,
+} from '@/core/diagnostics.js'
 export { pointerControls } from '@/core/input/controls.js'
 export { createGamepadReader, pollGamepads, readStick } from '@/core/input/gamepad.js'
 export { modified, movementKeys } from '@/core/input/keyboard.js'

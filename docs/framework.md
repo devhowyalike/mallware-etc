@@ -137,3 +137,17 @@ preparation if the profile changes mid-load. For a live change, create
 construction steps, applies the layout and awaits first-view preparation.
 Check `pending` before drawing and call `cancel()` when navigation takes
 over. Pass the current-request predicate to asynchronous preparation.
+
+## Sound and diagnostics
+
+`createAudioLoop` from `mallware-etc/core` takes an audio context, output,
+a promise for a decoded buffer and fade settings. Call the returned function
+with a gain level. Set `crossfade` in seconds to blend the loop boundary
+in place on a dedicated buffer. Use `stopAfter` to stop silent playback.
+Call `dispose()` when the loop is no longer needed.
+
+For optional diagnostics, `refreshInterval` estimates the display cadence,
+`summarizeFrames` reports dropped frames and `ProgramStats` tracks new
+program objects. Supply a pose and year label resolver to `FrameLog` for
+CSV recording. `traceRender` from `mallware-etc/three` observes first
+draws and uploads during recording. Call its cleanup function when done.
