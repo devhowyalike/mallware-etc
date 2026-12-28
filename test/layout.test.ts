@@ -9,6 +9,7 @@ import {
   sceneConstruction,
   sceneJobs,
   sceneLayout,
+  settleAll,
 } from '@/core'
 
 test('idle construction promotes one shared section and configures the current profile', async () => {
@@ -106,6 +107,68 @@ test('idle decoding waits for resident files and retries a fallback only on a vi
   assert.equal(network.state(code.key), undefined)
   section.beginDecode!()
   assert.equal(idle(), false)
+})
+
+test('a visit joining a failed idle fallback retries once after sibling decodes finish', async (t) => {
+  const network = createNetwork()
+  const code = { key: 'code:studio', run: async () => 'studio' }
+  const sibling = Promise.withResolvers<void>()
+  const missing = Promise.withResolvers<void>()
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('backup'))
+  let decodes = 0
+  const construction = sceneConstruction({
+    network,
+    code,
+    files: () => [],
+    name: 'studio',
+    async decode(_, open) {
+      decodes++
+      const floor = open('floor', async (_, bytes) => bytes!.text()).catch(() => {
+        missing.resolve()
+        // A decoder may report the original error after exhausting fallbacks.
+        throw new Error('damaged floor')
+      })
+      const [material] = await settleAll([floor, sibling.promise])
+      return material
+    },
+    async build(_, material) {
+      return { material }
+    },
+  })
+  const { section, load, getScene } = lazySection(() => [], construction.build)
+  const idle = construction.attach(section, load)
+  await network.need(code.key, code.run)
+  assert.ok(idle())
+  await missing.promise
+  assert.equal(fetch.mock.callCount(), 0)
+  section.beginDecode!()
+  const visits = [section.prepare('summer'), section.prepare('summer')]
+  sibling.resolve()
+  await Promise.all(visits)
+  assert.equal(decodes, 2)
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.deepEqual(getScene(), { material: 'backup' })
+})
+
+test('a visit still reports an ordinary decode failure without retrying', async () => {
+  let attempts = 0
+  const construction = sceneConstruction({
+    network: createNetwork(),
+    code: { key: 'code:gallery', run: async () => 'gallery' },
+    files: () => [],
+    name: 'gallery',
+    async decode() {
+      attempts++
+      throw new Error('invalid scene')
+    },
+    async build() {
+      return {}
+    },
+  })
+  const { section, load } = lazySection(() => [], construction.build)
+  construction.attach(section, load)
+  await assert.rejects(section.prepare('spring'), /invalid scene/)
+  assert.equal(attempts, 1)
 })
 
 test('a promoted build releases a parked checkpoint without another idle frame', async (t) => {

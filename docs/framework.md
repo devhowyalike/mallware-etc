@@ -192,5 +192,7 @@ Create `sceneConstruction` with the same code and files, a network, a name
 for timings, and your decode and build functions. Pass its `build` to
 `lazySection` and call `construction.attach(section, load)` once. The
 returned function advances idle work. Visits promote a parked build and
-share any early decode. Only successful construction releases the files.
-Use a separate construction per persistent scene.
+share any early decode. If an idle decoder needed an unfetched fallback
+and failed while a visit joined it, the visit retries once with downloads
+enabled. Other failures still reach the caller. Only successful construction
+releases the files. Use a separate construction per persistent scene.

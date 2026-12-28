@@ -5,6 +5,12 @@ import { download, fileSource, type Network, type Open, type Run } from '@/core/
 type ModuleJob<M> = { key: string; run: Run<M>; skipApproach?: boolean }
 type Checkpoint = () => Promise<void>
 
+class MissingIdleAsset extends Error {
+  constructor(cause?: unknown) {
+    super('Missing idle asset', { cause })
+  }
+}
+
 export function sceneJobs<M>(code: ModuleJob<M>, files: readonly string[]) {
   return [code, ...files.map((url) => ({ key: url, run: download(url) }))]
 }
@@ -33,13 +39,22 @@ export function sceneConstruction<M, R, T>({
     const module = await network.need(code.key, code.run)
     const keys = new Set([code.key, ...files()])
     const open = fileSource(network, keys)
+    let missing = false
     const source: Open = (url, use, damaged) => {
       // A decoder may request a fallback that was never prefetched.
-      if (!budget.promoted && network.state(url) !== 'done' && !url.startsWith('data:'))
-        return Promise.reject(new Error('Missing idle asset'))
+      if (!budget.promoted && network.state(url) !== 'done' && !url.startsWith('data:')) {
+        missing = true
+        return Promise.reject(new MissingIdleAsset())
+      }
       return open(url, use, damaged)
     }
-    return { module, keys, resources: await decode(module, source, budget.checkpoint) }
+    try {
+      return { module, keys, resources: await decode(module, source, budget.checkpoint) }
+    } catch (cause) {
+      // A decoder may report the original error instead of the missing fallback.
+      if (missing && !(cause instanceof MissingIdleAsset)) throw new MissingIdleAsset(cause)
+      throw cause
+    }
   }
   let decoding: ReturnType<typeof start> | undefined
   let built = false
@@ -64,9 +79,16 @@ export function sceneConstruction<M, R, T>({
       construct: () => Promise<unknown>
     ) {
       const prepare = section.prepare
-      section.prepare = (year, current) => {
+      section.prepare = async (year, current) => {
         budget.promote()
-        return prepare(year, current)
+        try {
+          await prepare(year, current)
+        } catch (error) {
+          // Only a visit that joined an idle failure needs another attempt.
+          // The section shares this retry and the promoted source can fetch.
+          if (!(error instanceof MissingIdleAsset) || (current && !current())) throw error
+          await prepare(year, current)
+        }
       }
       section.beginDecode = () => {
         budget.promote()
