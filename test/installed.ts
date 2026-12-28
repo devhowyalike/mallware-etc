@@ -1,14 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -30,8 +22,14 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
   const [pkg] = Object.values<{ filename: string; files: { path: string }[] }>(
     JSON.parse(result.toString())
   )
-  const documents = ['package.json', 'README.md', 'docs/mallware-etc.svg', 'LICENSE', 'NOTICE']
-  if (existsSync('CHANGELOG.md')) documents.push('CHANGELOG.md')
+  const documents = [
+    'package.json',
+    'README.md',
+    'docs/mallware-etc.svg',
+    'CHANGELOG.md',
+    'LICENSE',
+    'NOTICE',
+  ]
   assert.deepEqual(
     pkg.files
       .map(({ path }) => path)
@@ -42,7 +40,7 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
   execFileSync(
     'npm',
-    ['install', '--ignore-scripts', '--offline', '--no-audit', '--no-fund', './' + pkg.filename],
+    ['install', '--ignore-scripts', '--offline', '--no-audit', '--no-fund', `./${pkg.filename}`],
     { cwd }
   )
 
