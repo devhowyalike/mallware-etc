@@ -29,6 +29,11 @@ type Recording<Player extends Arrival, Year extends string> = {
   snapshot(): { player: Player; year: Year; level: string }
 }
 
+// Replacing identical text still replaces the DOM text node.
+function setLine(element: HTMLElement, text: string) {
+  if (element.textContent !== text) element.textContent = text
+}
+
 function download(log: { csv(): string }) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([log.csv()], { type: 'text/csv' }))
@@ -203,7 +208,10 @@ export function rendererStats<Player extends Arrival, Year extends string>(
     if (frames.length) {
       const { fps, average, dropped, percent } = summarize(frames, interval)
       timing.style.color = color(average)
-      timing.textContent = `${fps.toFixed(1)} FPS   ${average.toFixed(1)} ms\nEst. drops ${dropped} (${percent.toFixed(1)}%)`
+      setLine(
+        timing,
+        `${fps.toFixed(1)} FPS   ${average.toFixed(1)} ms\nEst. drops ${dropped} (${percent.toFixed(1)}%)`
+      )
       frames.forEach((duration, i) => {
         ctx.fillStyle = color(duration)
         ctx.fillRect(graph.width - 2 * (frames.length - i), 32, 2, (-8 * duration) / interval)
@@ -211,18 +219,23 @@ export function rendererStats<Player extends Arrival, Year extends string>(
       if (!drew) frames.length = 0
     } else {
       timing.style.color = ''
-      timing.textContent = 'Idle'
+      setLine(timing, 'Idle')
       idle = true
     }
     const { added, spike } = shaders.recent(interval)
     programs.style.color = spike ? color(spike) : ''
-    programs.textContent =
+    setLine(
+      programs,
       `Programs    ${shaders.total}\nNew (2s)    +${added}` +
-      (spike ? ` · ${Math.round(spike)} ms` : '')
-    details.textContent = [
-      `Draw calls  ${calls || '—'}`,
-      `Triangles   ${calls ? triangles.toLocaleString('en-US') : '—'}`,
-    ].join('\n')
+        (spike ? ` · ${Math.round(spike)} ms` : '')
+    )
+    setLine(
+      details,
+      [
+        `Draw calls  ${calls || '—'}`,
+        `Triangles   ${calls ? triangles.toLocaleString('en-US') : '—'}`,
+      ].join('\n')
+    )
   }
 
   function finish() {

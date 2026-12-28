@@ -36,11 +36,17 @@ export function pointerControls<T>(
   const view = document.defaultView
   let hover: PointerEvent | undefined
   let pending: number | undefined
+  let hovered: boolean | undefined
+  function setHover(active: boolean) {
+    if (hovered === active) return
+    hovered = active
+    canvas.classList.toggle(hoverClass, active)
+  }
   function checkHover() {
     pending = undefined
     const event = hover
     hover = undefined
-    if (event && !locked()) canvas.classList.toggle(hoverClass, !!targetAt(event))
+    if (event && !locked()) setHover(!!targetAt(event))
   }
   function cancelHover() {
     if (pending !== undefined) view?.cancelAnimationFrame(pending)
@@ -49,7 +55,7 @@ export function pointerControls<T>(
   }
   function clearHover() {
     cancelHover()
-    canvas.classList.remove(hoverClass)
+    setHover(false)
   }
   function resetPointer() {
     clearHover()
@@ -100,7 +106,7 @@ export function pointerControls<T>(
     (e) => {
       if (!drag.tap(e)) return
       const target = targetAt(e)
-      if (e.pointerType === 'mouse') canvas.classList.toggle(hoverClass, !!target)
+      if (e.pointerType === 'mouse') setHover(!!target)
       if (target) activate(target)
       else if (e.pointerType === 'mouse' && canvas.requestPointerLock) {
         // Drag look remains available when a host frame denies pointer lock.
@@ -132,6 +138,8 @@ export function pointerControls<T>(
     { signal }
   )
   return {
+    // Invalidate a stale target without interrupting an active drag.
+    clearHover,
     reset: resetPointer,
     dispose() {
       controller.abort()

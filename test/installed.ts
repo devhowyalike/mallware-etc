@@ -114,6 +114,8 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     import { HistoryDialog, StatsPanel, Joystick, createHint, promptGrace } from 'mallware-etc/svelte'
     import { createWalkthroughSession, createNetwork, createAudioLoop, storedPreference, pointerControls, FrameLog, sceneLayout, sceneConstruction, sceneJobs, constructionBudget } from 'mallware-etc/core'
     import { instanceBatch, materialBatches, shaderPair, withShadowMap, rendererStats, ktx2Batch, setupFocus, DestinationSelector, mirrorPasses, solidFaces, traceRender } from 'mallware-etc/three'
+    declare const controls: ReturnType<typeof pointerControls>
+    controls.clearHover()
     const place = definePlace({
       calendar: createCalendar(['1975', '1999']),
       start: 'hall',

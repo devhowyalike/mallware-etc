@@ -167,16 +167,15 @@
   {const label = $derived(options.find(([value]) => value === choice)?.[1])}
   <div class="row">
     {name}
-    <div class="stats-picker">
+    <div class="stats-picker" onkeydowncapture={disabled ? undefined : event => navigate(event, id)}>
       <button {id} aria-disabled={disabled} aria-label={name + ', ' + label} aria-controls={id + '-options'}
-        aria-expanded={open === id} onclick={disabled ? undefined : () => toggle(id)}
-        onkeydowncapture={disabled ? undefined : event => navigate(event, id)}>
+        aria-expanded={open === id} onclick={disabled ? undefined : () => toggle(id)}>
         <span>{label}</span>▾
       </button>
       {#if open === id}
         <div class="menu" id={id + '-options'}>
           {#each options as [value, text]}
-            <button aria-pressed={choice === value} onkeydowncapture={event => navigate(event, id)}
+            <button aria-pressed={choice === value}
               onclick={() => {
                 finishPicker(id)
                 select(value)

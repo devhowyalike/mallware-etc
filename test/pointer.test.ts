@@ -21,16 +21,15 @@ test('hover uses the last move per frame while taps and drag look stay immediate
   const taps: number[] = []
   const turns: number[] = []
   let hover = false
+  let writes = 0
   const canvas = Object.assign(new EventTarget(), {
     ownerDocument: doc,
     focus() {},
     setPointerCapture() {},
     classList: {
       toggle(_: string, on: boolean) {
+        writes++
         hover = on
-      },
-      remove() {
-        hover = false
       },
     },
   })
@@ -67,12 +66,19 @@ test('hover uses the last move per frame while taps and drag look stay immediate
   assert.deepEqual(hits, [5])
   assert.ok(hover)
   pointer('move', 9)
+  controls.clearHover()
+  assert.equal(frames.size, 0)
+  assert.equal(hover, false)
+  controls.clearHover()
+  assert.equal(writes, 2)
+  pointer('move', 9)
   pointer('down', 10)
   pointer('up', 10)
   assert.equal(frames.size, 0)
   assert.deepEqual(taps, [10])
   pointer('down', 12)
   pointer('move', 24)
+  controls.clearHover()
   pointer('move', 20)
   pointer('up', 20)
   assert.deepEqual(turns, [12, -4])
@@ -89,7 +95,7 @@ test('locked movement uses configured sensitivity, inversion and cleanup', () =>
   const doc = Object.assign(new EventTarget(), { pointerLockElement: null as unknown })
   const canvas = Object.assign(new EventTarget(), {
     ownerDocument: doc,
-    classList: { remove() {} },
+    classList: { toggle() {} },
   })
   doc.pointerLockElement = canvas
   const moves: number[][] = []

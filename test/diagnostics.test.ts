@@ -182,6 +182,11 @@ test('renderer stats aggregate passes and restore the host reset mode', async (t
   assert.match(overlay.details.textContent!, /Draw calls +6\nTriangles +39/)
   assert.equal(info.render.calls, 0)
   assert.equal(overlay.recording.hidden, true)
+  // Same batch counts and programs on the next paint need no DOM mutations.
+  Object.freeze(overlay.details)
+  Object.freeze(overlay.programs)
+  info.render = { calls: 6, triangles: 39 }
+  stats.sample(560)
   stats.dispose()
   host.dispatchEvent(Object.assign(new Event('keydown'), { key: 'F3' }))
   assert.equal(overlay.visible, true)
