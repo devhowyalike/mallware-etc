@@ -17,6 +17,12 @@ Build your storefronts, concourses and food courts in Three.js. Define where vis
 - **Typed place definitions** catch unknown destinations during development.
 - **Optional year selection** lets visitors explore different versions of a mall, such as its opening day and a later renovation.
 
+## Gallery
+
+**Neshaminy Mall 3D** · [neshaminymall3d.com](https://neshaminymall3d.com/)
+
+Mallware Etc. grew out of this reconstruction of Neshaminy Mall in Bensalem, Pennsylvania. Visit the fountain court, explore the Freedom Wall dioramas and look out over the mall from the Strawbridge & Clothier balcony restaurant.
+
 ## Try the GET BUSY starter example
 
 GET BUSY is the starter walkthrough included with Mallware Etc. Two rooms, a doorway and three steps show how to connect a floor plan to a 3D scene. The rooms use simple boxes so you can see how the geometry and walking rules fit together.
@@ -84,4 +90,4 @@ Call `view.draw()` on the returned view in your frame loop. To walk forward half
 
 In this checkout `@/core`, `@/three` and `@/svelte` resolve to the library sources. `@/starter/` belongs to the demo. The package build rewrites internal imports to relative paths. Consumers need no project aliases.
 
-Mallware Etc. originated in [Neshaminy Mall 3D](https://github.com/devhowyalike/neshaminy-mall-3d). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and attribution.
