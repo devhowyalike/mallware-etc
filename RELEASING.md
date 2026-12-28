@@ -8,7 +8,17 @@ The core, Three.js and Svelte entry points share one version. See [GitHub Releas
 2. Check that the version in `chore(release): prepare <version>` matches the changelog and package files. Review the release notes and checks. If GitHub asks for permission to run checks on the bot's PR, choose **Approve and run workflows**.
 3. Leave the PR open to collect more changes. Merge it when you're ready to publish. Once verification passes on `main`, Release Please tags the merge with the version number and creates the GitHub release.
 
-The workflow never runs `npm publish`. To install a particular release, check out its tag and follow the [installation guide](README.md#use-the-package-in-another-project).
+## Publish to npm
+
+Publishing to npm is a separate maintainer action. A GitHub release alone does not put a package on the registry.
+
+1. Start from a clean checkout of the release tag. Check that `npm whoami` shows the intended npm account. Use `npm login` if necessary.
+2. Run `npm ci`, `npm run build` and `npm run test:package`. The installation test checks the package contents, release notes and public imports in a temporary app.
+3. Run `npm pack --ignore-scripts --json` to archive that build. Check the version against the tag and save the reported `integrity` value. Set `archive` to the reported `filename` and preview the upload with `npm publish --dry-run "./$archive"`.
+4. Once publication is approved, run `npm publish "./$archive"` on that same archive and complete [npm authentication](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages/).
+5. Compare `npm view mallware-etc@<version> dist.integrity` with the saved integrity value. Check the [installation guide](README.md#use-the-package-in-another-project) in a fresh app.
+
+The release workflow never stores npm credentials. For automated publishing, configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for the specific GitHub Actions workflow.
 
 ## How verification works
 

@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/mallware-etc.svg" alt="Mallware Etc." width="640">
+  <img src="https://raw.githubusercontent.com/devhowyalike/mallware-etc/main/docs/mallware-etc.svg" alt="Mallware Etc." width="640">
 </h1>
 
 Mallware Etc. is a TypeScript framework for creating explorable 3D mall spaces. It was inspired by virtual mall open worlds.
@@ -38,7 +38,25 @@ Open the local address printed by Vite. Walk from the atrium into the gallery wi
 
 ## Use the package in another project
 
-Choose a tag from [GitHub Releases](https://github.com/devhowyalike/mallware-etc/releases) or use a local checkout. Run `npm ci` in the Mallware Etc. checkout first.
+For a version published to npm, run these commands from your app's root to install the package and check its supported peer versions.
+
+```sh
+npm install mallware-etc
+npm view mallware-etc peerDependencies
+```
+
+Install the peers for the entry points you use. The scene and the framework share your app's copy of Three.js. The core works on its own.
+
+| Import | Purpose | Peer |
+| --- | --- | --- |
+| `mallware-etc/core` | [Places and travel](docs/framework.md), [space and movement](docs/spatial-registry.md), downloads and [input](docs/input.md) | None |
+| `mallware-etc/three` | [Three.js walkthroughs](docs/three.md), cameras, visibility and rendering helpers | `three` and, for TypeScript, `@types/three` |
+| `mallware-etc/three/graphics-error` | Catch a graphics startup failure before the renderer downloads | None |
+| `mallware-etc/svelte` | [Controls](docs/controls.md) for floor plans, destinations, loading and dialogs | `svelte` |
+
+### Install from source
+
+To test a local change or use a [GitHub release](https://github.com/devhowyalike/mallware-etc/releases) that isn't on npm, run `npm ci` in the framework checkout. See `peerDependencies` in its [package.json](package.json) for supported versions.
 
 From your app's root, set `mallware` to the checkout path. These commands build the library, save the versioned archive in `vendor/` and install it.
 
@@ -50,15 +68,6 @@ npm install "./vendor/$archive"
 ```
 
 Commit the archive, package manifest and lockfile in your app so fresh installs use the same build. For a local build, record the framework commit with `git rev-parse HEAD` in the framework checkout.
-
-Install the peers for the entry points you use. See `peerDependencies` in the checkout's [package.json](package.json) for supported versions.
-
-| Import | Purpose | Peer |
-| --- | --- | --- |
-| `mallware-etc/core` | [Places and travel](docs/framework.md), [space and movement](docs/spatial-registry.md), downloads and [input](docs/input.md) | None |
-| `mallware-etc/three` | [Three.js walkthroughs](docs/three.md), cameras, visibility and rendering helpers | `three` and, for TypeScript, `@types/three` |
-| `mallware-etc/three/graphics-error` | Catch a graphics startup failure before the renderer downloads | None |
-| `mallware-etc/svelte` | [Controls](docs/controls.md) for floor plans, destinations, loading and dialogs | `svelte` |
 
 ## Make a concourse walkable
 

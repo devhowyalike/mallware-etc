@@ -4,7 +4,7 @@ Start with [GET BUSY](starter.md). Run `npm run dev`, walk through the doorway a
 
 Use [`createView`](../README.md#make-a-concourse-walkable) to walk through an existing Three.js scene with no calendar or travel interface. Use `createWalkthrough` to add named destinations, travel and background loading.
 
-Install [the packed library](../README.md#use-the-package-in-another-project) to use these entry points in your own app. GET BUSY uses short aliases for the same entry points while developing the framework.
+[Install the library](../README.md#use-the-package-in-another-project) to use these entry points in your own app. GET BUSY uses short aliases for the same entry points while developing the framework.
 
 | Import | Use it for |
 | --- | --- |

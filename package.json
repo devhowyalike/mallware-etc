@@ -4,11 +4,26 @@
   "description": "Mallware Etc. is a TypeScript framework for creating explorable 3D mall spaces with Three.js.",
   "author": "Yameen",
   "license": "Apache-2.0",
+  "keywords": [
+    "mall",
+    "three.js",
+    "walkthrough",
+    "webgl",
+    "typescript",
+    "svelte"
+  ],
+  "homepage": "https://github.com/devhowyalike/mallware-etc#readme",
+  "bugs": {
+    "url": "https://github.com/devhowyalike/mallware-etc/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/devhowyalike/mallware-etc.git"
+    "url": "git+https://github.com/devhowyalike/mallware-etc.git"
   },
-  "private": true,
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "type": "module",
   "files": [
     "dist",
