@@ -47,3 +47,11 @@ const stepped = movement.walk(1, 0, 0.05)
 When a new fixture would enclose a visitor, `makeRoom` checks their current point and then searches outward up to a supplied distance. An optional predicate keeps the visitor on the same terrace. The function preserves orientation and returns `false` without moving the visitor if it finds no opening.
 
 See the [spatial tests](../test/spatial-core.test.ts) and [movement tests](../test/movement-core.test.ts) for overlapping maps, bounded stairs and recovery after a layout change.
+
+## View direction and targets
+
+Use the [direction helpers](../packages/core/spatial/direction.ts) from `mallware-etc/core` when a prompt depends on where the visitor looks. Allocate `const aim = createDirection()` once and call `viewDirection(player, aim)` after a turn. The horizontal heading uses `dx` and `dz`. The unit vector `x`, `y`, `z` includes pitch.
+
+- `facesDirection(player, target, aim)` checks a bearing or facade and its pitch limit. Specify yaw and pitch in radians.
+- `facingTarget(aim, dx, dy, dz, degrees, alreadyLooking)` takes the offset from the eye to a point. Passing true for an existing match widens the angle by four degrees to avoid flicker.
+- For targets with bounds or obstructions, see [Three.js destination selection](three.md#target-and-inspect-objects).

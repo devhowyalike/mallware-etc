@@ -20,9 +20,46 @@ window.addEventListener('blur', keys.reset)
 
 Use the defaults for strafing with A and D. Set an entry to `undefined` to remove a binding. The left and right arrows turn by default. Pass a pointer ID as the third argument to `press` for an on-screen button. Release that ID on cancellation or loss of capture. Reset held inputs when a dialog opens so a held key cannot move the visitor behind the dialog.
 
-## Looking and walking
+## Pointer controls
 
-[Pointer drag](../packages/core/input/pointer.ts) tracks one pointer and accumulates distance in CSS pixels. Use capture on the canvas. Pass its moves to `move`, call `tap` on release to detect a short click, and call `reset` on cancellation. A finger on a different control can still move the visitor.
+Use [`pointerControls`](../packages/core/input/controls.ts) from `mallware-etc/core` to bind a focusable canvas. Set `touch-action: none` on the canvas for touch dragging. This example connects a walkthrough to an app's picking function. Each hit supplies an action to run on a tap.
+
+```ts
+import { pointerControls } from 'mallware-etc/core'
+
+export function bindLook(
+  canvas: HTMLCanvasElement,
+  tour: { advance(forward: number, turn: number, tilt: number): void },
+  pick: (x: number, y: number) => (() => void) | undefined,
+  interactAhead: () => void,
+  dismissHint: () => void,
+  resetInput: () => void
+) {
+  return pointerControls(canvas, {
+    look: (x, y) => tour.advance(0, -x, y),
+    inverted: () => false,
+    walking: dismissHint,
+    dismissHint,
+    reset: resetInput,
+    targetAt: event => pick(event.clientX, event.clientY),
+    activate: action => action(),
+    lockedAction: interactAhead,
+  })
+}
+```
+
+- `targetAt` receives the latest mouse move once per animation frame during hover. Return a truthy target for a hit and `undefined` for a miss. Style the canvas's `interactive` class or set `hoverClass`. A tap checks the release position immediately.
+- A mouse tap on empty space requests pointer lock when available. Dragging still works if the browser denies the request. While locked, a primary press calls `lockedAction` and mouse movement calls `dismissHint` and `look`.
+- Each captured move updates `look` immediately. Movement beyond the drag threshold also calls `walking`. Set `dragSensitivity` and `lockSensitivity` independently. `inverted()` reverses the vertical delta when true.
+- A pointer lock change clears hover and invokes the app's `reset` callback. The returned `reset()` method clears hover and drag state without calling that callback. Use `clearHover()` to preserve a drag when a target changes and `dispose()` to remove the listeners. See [component cleanup](controls.md#pointer-movement-and-hints).
+
+For custom event handling, [`pointerDrag()`](../packages/core/input/pointer.ts) tracks one pointer without installing listeners. [GET BUSY](../apps/starter/controls.ts) captures the pointer when `start(event)` succeeds and reads the deltas from `move(event)`. Call `tap(event)` on release to end tracking and test whether cumulative movement stayed below the threshold (default 4 CSS pixels). Call `reset(event.pointerId)` on cancellation or lost capture. A second finger can still operate a joystick.
+
+## Control preferences
+
+To remember a control setting, use `storedPreference(key)` from `mallware-etc/core`. It defaults to local storage. Pass `'sessionStorage'` as the second argument to limit persistence to the tab. `read()` returns a string or `null`. Keep the current value in the app because `write(value)` can silently fail when storage is blocked.
+
+## Gamepads
 
 [Controller input](../packages/core/input/gamepad.ts) reads a standard gamepad. Give `createGamepadReader` the action names and button indices for your app. Each reader keeps independent button history, so diagnostics cannot consume an action before the controls see it. A held button produces just one press. The analog sticks use a radial dead zone by default.
 

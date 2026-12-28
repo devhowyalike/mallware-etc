@@ -19,14 +19,16 @@ With a sized canvas and the starter's [building definition](../apps/starter/buil
 
 ```ts
 import { building as place } from '@/starter/building.ts'
-import { createWalkthrough } from 'mallware-etc/three'
+import { createWalkthrough } from '@/three'
 
 const canvas = document.querySelector('canvas')!
 const tour = createWalkthrough({ canvas, place })
 await tour.ready
 ```
 
-This displays the start room and follows changes to the canvas size. To connect a custom control, call the relevant method.
+This example uses the starter checkout's aliases for both imports. In your own app, import `createWalkthrough` from `mallware-etc/three` and supply your own place.
+
+The walkthrough displays the start room and follows changes to the canvas size. To connect a custom control, call the relevant method.
 
 ```ts
 await tour.visit('gallery')
@@ -63,8 +65,8 @@ const place = definePlace({
   calendar: createCalendar(['1975', '1999']),
   start: 'atrium',
   locations: {
-    atrium: { label: 'Atrium', section: 'hall', years: ['1975', '1999'] },
-    gallery: { label: 'Gallery', section: 'hall', years: ['1999'] },
+    atrium: { label: 'Atrium', section: 'hall', floor: 'main', years: ['1975', '1999'] },
+    gallery: { label: 'Gallery', section: 'hall', floor: 'main', years: ['1999'] },
   },
 })
 
@@ -75,7 +77,7 @@ In GET BUSY, try `tour.setYear('1975')`. Walk into the gallery to see its only a
 
 ## Integrate a custom renderer or UI
 
-For a place with multiple scenes or custom transitions, pass your place to `createTravel` and connect the resulting agent to a `createNetwork` instance and the sections you own. Attach a `VisitRecorder` to a network for timing information. Each walkthrough owns its file cache and visit state. Use `createView` directly to supply your own frame loop.
+For multiple scenes or custom transitions, [supply a frame callback](#supply-a-custom-frame-loop) to `createWalkthroughSession`. It creates a travel agent and a layout transition for you. If your app already schedules frames and manages layout changes, use `createTravel(place)({ network, sections })` directly. Create a network per walkthrough with `createNetwork()` and attach a `VisitRecorder` for timing information.
 
 Import `GraphicsStartupError` from `mallware-etc/three/graphics-error` to handle failures before loading the renderer. The [boundary tests](../test/boundaries.test.ts) check source imports. The [browser tests](../test/starter.test.ts) cover year fallback, independent canvases and recovery from a failed download. The [installation test](../test/installed.ts) exercises the packaged version.
 
@@ -87,12 +89,14 @@ returned by `definePlace`. Give each location a floor ID and an optional
 Every floor needs an entry, even if its list is empty.
 
 ```ts
+import { assetPlan } from 'mallware-etc/core'
+
 const floors = {
-  main: [{ name: 'mural', year: '2000', idle: 'warm',
+  main: [{ name: 'mural', year: '1999', idle: 'warm',
            arrival: 'progressive', switch: 'visible' }],
-  upper: [],
 } as const
 const plan = assetPlan(place.locations, floors, place.locationYear)
+plan.at('gallery', '1975') // includes the mural because the gallery uses 1999
 ```
 
 The name identifies a resource owner. Omit the year for all local layouts.
@@ -126,10 +130,13 @@ separate owner per mounted scene.
 ## Prepare a scene across frames
 
 Use `lazySection` to share one build between idle work and a visit.
-Pass `constructionBudget().checkpoint` to interruptible builders. Keep
-the budget instance to advance parked work with `idleConstruction` and
-call `promote()` when a visitor needs the scene. Use `runSlices` for
-iterators with explicit checkpoints.
+For a builder that can pause between tasks, create a `constructionBudget()`
+and await `budget.checkpoint()` between tasks. Call the function returned
+by `idleConstruction(budget, resident, build)` on eligible idle frames.
+Call `budget.promote()` when a visitor needs the scene so work can resume
+even if idle frames stop. For a build that can run every frame, await the
+checkpoint from `frameBudget()` instead. Use `runSlices(steps, mode, current)`
+for iterators, choosing `'travel'` during a visit or `'live'` during a layout change.
 
 Use `sceneLayout` to track the applied year and asset profile and retry
 preparation if the profile changes mid-load. For a live change, create
@@ -141,16 +148,26 @@ over. Pass the current-request predicate to asynchronous preparation.
 ## Sound and diagnostics
 
 `createAudioLoop` from `mallware-etc/core` takes an audio context, output,
-a promise for a decoded buffer and fade settings. Call the returned function
-with a gain level. Set `crossfade` in seconds to blend the loop boundary
+a promise for a decoded buffer and options including a `fade` time constant
+in seconds and a `warning` message for loading errors. Call the returned
+function with a gain level. Set `crossfade` in seconds to blend the loop boundary
 in place on a dedicated buffer. Use `stopAfter` to stop silent playback.
 Call `dispose()` when the loop is no longer needed.
 
-For optional diagnostics, `refreshInterval` estimates the display cadence,
-`summarizeFrames` reports dropped frames and `ProgramStats` tracks new
-program objects. Supply a pose and year label resolver to `FrameLog` for
-CSV recording. `traceRender` from `mallware-etc/three` observes first
-draws and uploads during recording. Call its cleanup function when done.
+Feed frame intervals in milliseconds, including idle callbacks, to
+`refreshInterval` to estimate display cadence. Use that estimate with
+`summarizeFrames` to estimate dropped frames. `ProgramStats` tracks new
+program objects even when the program count stays constant. Use
+`new FrameLog(start, agent, describe)` for CSV recording. `describe(player, year)`
+returns `{ name, year }` for the location and year labels. Use `programName`
+for shader labels and `assetName` from `mallware-etc/three` to omit paths
+and query strings from texture URLs.
+
+`traceRender(renderer, event)` from `mallware-etc/three` reports each
+program's first draw and texture uploads. Upload durations measure time
+spent submitting work on the CPU. GPU completion can come later. Call the
+returned cleanup function when recording ends. See the
+[performance panel](controls.md#optional-performance-panel) for recording controls.
 
 ## Supply a custom frame loop
 
@@ -175,8 +192,9 @@ window.addEventListener('resize', session.resize, { signal: session.signal })
 session.start()
 ```
 
-Start after the initial resources are ready. The session draws once
-synchronously. With `continuous` off, call `invalidate()` for later frames.
+Start after the initial resources are ready. Unless a frame is already
+scheduled, `start()` runs the first frame synchronously subject to holds.
+With `continuous` off, call `invalidate()` for later frames.
 Use `session.travel` to plan visits and `session.layout` to prepare live
 changes. Supply `redraw` if your renderer tracks its own dirty flag.
 `update(seconds, now)` runs before drawing, even while a layout change

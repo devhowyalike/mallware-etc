@@ -10,7 +10,7 @@ The framework owns reusable behavior such as movement, navigation and loading. Y
 
 - **Walkable floor plans** connect storefronts, corridors and open courts. Set arrival views for visitors who jump directly to a destination.
 - **Stairs, ramps and collisions** keep the camera at eye level and let visitors slide past walls, kiosks and railings.
-- **Keyboard, mouse, touch and gamepad helpers** let you customize how visitors walk, look around and interact.
+- **Keyboard, mouse, touch and gamepad helpers** let you customize how visitors walk and interact. [Pointer controls](https://github.com/devhowyalike/mallware-etc/blob/main/docs/input.md#pointer-controls) handle drag look, taps, hover and pointer lock.
 - **Background loading** prepares nearby spaces, shares downloads, respects Data Saver and lets an app retry missing artwork on a later visit.
 - **Three.js rendering helpers** support staged previews, adaptive quality, instancing, visibility through doorways and mirror passes.
 - **Optional Svelte controls** provide a floor plan, destination buttons, loading screens, a joystick, contextual hints and a stats panel.
@@ -47,7 +47,7 @@ Install the peers for the entry points you use. The scene and the framework shar
 | `mallware-etc/three` | [Three.js walkthroughs](https://github.com/devhowyalike/mallware-etc/blob/main/docs/three.md), cameras, visibility and rendering helpers | `three` and, for TypeScript, `@types/three` |
 | `mallware-etc/three/graphics-error` | Catch a graphics startup failure before the renderer downloads | None |
 | `mallware-etc/svelte` | [Controls](https://github.com/devhowyalike/mallware-etc/blob/main/docs/controls.md) for floor plans, destinations, loading and dialogs | `svelte` |
-| `mallware-etc/build` | GLSL template compaction in Vite builds | `typescript` |
+| `mallware-etc/build` | [GLSL template compaction](https://github.com/devhowyalike/mallware-etc/blob/main/docs/three.md#vite-builds) in Vite builds | `typescript` |
 
 Use `createWalkthrough` from `mallware-etc/three` for a managed scene and camera. For multiple scenes or a custom renderer, supply your own frame callback to [`createWalkthroughSession`](https://github.com/devhowyalike/mallware-etc/blob/main/docs/framework.md#supply-a-custom-frame-loop) from `mallware-etc/core`. Both use the same travel, layout and frame scheduling logic.
 
