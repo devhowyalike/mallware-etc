@@ -29,10 +29,21 @@ Use `pointerControls` from `mallware-etc/core` with a canvas, hit testing
 and action callbacks. Set drag and pointer lock sensitivity independently.
 Call `reset()` when input is interrupted and `dispose()` on unmount.
 
-The `Joystick` component from `mallware-etc/svelte` accepts a reactive
-`stick` with `x`, `y` and a nullable pointer ID. Supply a label, an ID for
-styling, a movement radius in pixels and an optional hint snippet. Apply
-`touch-action: none` to the joystick and style its child span as the knob.
+Bind a reactive stick to `Joystick` so the component can update its axes and
+reset the pointer on release or cancellation. The movement loop reads the
+same object. Supply an accessible label and optionally an ID, radius in pixels
+and hint snippet. Apply `touch-action: none` to the joystick and style its
+child span as the knob.
+
+```svelte
+<script lang="ts">
+  import { Joystick } from 'mallware-etc/svelte'
+
+  let stick = $state({ x: 0, y: 0, pointer: null as number | null })
+</script>
+
+<Joystick label="Move around the gallery" bind:stick />
+```
 
 Use `createHint` with a reactive preference and shared dismissal set.
 Attach its timer to the visible row to pause expiry on hover and focus.
