@@ -29,13 +29,13 @@ Mallware Etc. grew out of this virtual reconstruction of Neshaminy Mall in Bensa
 
 <img src="https://raw.githubusercontent.com/devhowyalike/mallware-etc/main/docs/gallery/get-busy.webp" alt="GET BUSY atrium in 1975, with a record shop and a shoe shop beside the steps to the gallery" width="640">
 
-The starter example has two rooms, two shop fronts and three steps. It is built from simple boxes so you can see how the geometry and walking rules fit together.
+The starter example has two rooms, two shop fronts and a short flight of stairs. It is built from simple boxes so you can see how the geometry and walking rules fit together.
 
 ## Get started
 
 ### Install the package
 
-Install the package with Three.js. The framework shares your app's copy.
+Install the package alongside Three.js, which your app and the framework share.
 
 ```sh
 npm install mallware-etc three
