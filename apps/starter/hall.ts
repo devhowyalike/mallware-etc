@@ -1,21 +1,26 @@
 import {
   BoxGeometry,
   Color,
+  DirectionalLight,
   Frustum,
   HemisphereLight,
   InstancedMesh,
   Matrix4,
-  MeshLambertMaterial,
   Scene,
 } from 'three'
 import { flight, walls, type Year } from '@/starter/place.ts'
+import { hallMaterial } from '@/starter/shading.ts'
+import { storefronts } from '@/starter/storefronts.ts'
 import { viewFrustum } from '@/three'
 
 export function buildHall() {
   const scene = new Scene()
-  scene.add(new HemisphereLight(0xfffaf0, 0xe5c9ad, 2.35))
+  // Light each side of a box differently so walls, risers and beams stay distinct.
+  const sun = new DirectionalLight(0xfff1dc, 1.6)
+  sun.position.set(-2, 3, 4)
+  scene.add(new HemisphereLight(0xfffaf0, 0xc9a98a, 2.1), sun)
   const cube = new BoxGeometry()
-  const material = new MeshLambertMaterial()
+  const material = hallMaterial()
   const matrix = new Matrix4()
   const color = new Color()
   // One batch per room so the room behind the visitor can be culled.
@@ -32,15 +37,17 @@ export function buildHall() {
     return { boxes, box }
   }
   const cream = 0xf7e7ca,
-    ink = 0x243d42
-  const atrium = batch(27)
-  const accents: number[] = []
+    ink = 0x243d42,
+    sage = 0x7fa39a
+  const atrium = batch(291)
   const gallery = batch(10 + flight.steps)
   for (const { box } of [atrium, gallery]) {
     const side = box === atrium.box ? 1 : -1
+    // A second wall color shows where the gallery starts beyond the doorway.
+    const wall = side === 1 ? cream : sage
     box(0, 4.1, 4 * side, 10, 0.2, 8, cream)
-    box(0, 2, 8.1 * side, 10, 4, 0.2, ink)
-    for (const x of [-5.1, 5.1]) box(x, 2, side * 4, 0.2, 4, 8, cream)
+    box(0, 2, 8.1 * side, 10, 4, 0.2, side === 1 ? ink : sage)
+    for (const x of [-5.1, 5.1]) box(x, 2, side * 4, 0.2, 4, 8, wall)
     for (let i = 0; i < 5; i++) {
       box(0, 3.9, side * (i * 1.55 + 0.7), 10, 0.2, 0.22, ink)
     }
@@ -49,12 +56,12 @@ export function buildHall() {
   for (const [left, , right] of walls) {
     const x = (left + right) / 2
     atrium.box(x, 2, 0, right - left, 4, 0.3, cream)
-    for (let i = 0; i < 7; i++) {
-      const h = 1.25 + Math.sin((i * Math.PI) / 6) * 1.35
-      accents.push(atrium.box(x + (i - 3) * 0.42, 1.75, 0.19, 0.31, h, 0.08, 0xdb542c))
-    }
   }
   atrium.box(0, 3.55, 0, 3, 0.9, 0.3, ink)
+  const accents = storefronts(
+    atrium.box,
+    walls.map(([left, , right]) => (left + right) / 2)
+  )
   // The landing is the final tread. Share rise and run with the walking surface.
   const landing = (flight.steps - 1) * flight.tread
   const bottom = -0.2

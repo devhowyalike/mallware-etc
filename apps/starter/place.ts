@@ -37,7 +37,7 @@ export const getBusy = definePlace({
       inside: 'default',
       site: room(6),
       history:
-        'At GET BUSY, the original amber panels gave way to a cooler blue palette in 1999. Look through the central opening to see the new gallery.',
+        'At GET BUSY, the record and shoe shops traded their amber awnings for blue ones in 1999. Look through the central opening to see the new gallery.',
     },
     gallery: {
       section: 'hall',
@@ -65,8 +65,10 @@ export const routes = { welcome: ['atrium'], atrium: ['gallery'], gallery: ['atr
 
 const hall = bounds(0, 0, 10, 16)
 export const walls = [-1, 1].map((side) => bounds(side * 3.25, 0, 3.5, 0.3))
+// Keep visitors in front of the bins and shelves beside the opening.
+export const displays = [-1, 1].map((side) => bounds(side * 3.25, 0.36, 2.9, 0.42))
 export function walkable(x: number, z: number) {
-  return within(x, z, radius, hall) && !blocked(x, z, radius, walls)
+  return within(x, z, radius, hall) && !blocked(x, z, radius, [...walls, ...displays])
 }
 
 export const spatial = createSpatial(getBusy, { hall: { years: calendar.years } })

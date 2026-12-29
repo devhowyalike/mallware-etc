@@ -17,6 +17,20 @@ The framework owns reusable behavior such as movement, navigation and loading. Y
 - **Typed place definitions** catch unknown destinations during development.
 - **Optional year selection** lets visitors explore different versions of a mall, such as its opening day and a later renovation.
 
+## Gallery
+
+**Neshaminy Mall 3D** · [neshaminymall3d.com](https://neshaminymall3d.com/)
+
+<a href="https://neshaminymall3d.com/"><img src="https://raw.githubusercontent.com/devhowyalike/mallware-etc/main/docs/gallery/neshaminy-mall-3d.webp" alt="The 1968 fountain court in Neshaminy Mall 3D with the performance panel open" width="640"></a>
+
+Mallware Etc. grew out of this virtual reconstruction of Neshaminy Mall in Bensalem, Pennsylvania. Visit the fountain court, explore the Freedom Wall dioramas and look out over the mall from the Strawbridge & Clothier balcony restaurant.
+
+**GET BUSY** · [starter guide](https://github.com/devhowyalike/mallware-etc/blob/main/docs/starter.md)
+
+<img src="https://raw.githubusercontent.com/devhowyalike/mallware-etc/main/docs/gallery/get-busy.webp" alt="GET BUSY atrium in 1975, with a record shop and a shoe shop beside the steps to the gallery" width="640">
+
+The starter example included in this repository has two rooms, two shop fronts and three steps.
+
 ## Try the GET BUSY starter example
 
 GET BUSY is the starter walkthrough included with Mallware Etc. Two rooms, a doorway and three steps show how to connect a floor plan to a 3D scene. The rooms use simple boxes so you can see how the geometry and walking rules fit together.
