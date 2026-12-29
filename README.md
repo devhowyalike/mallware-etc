@@ -41,6 +41,12 @@ Install the package with Three.js. The framework shares your app's copy.
 npm install mallware-etc three
 ```
 
+For TypeScript, also install the Three.js types.
+
+```sh
+npm install -D @types/three
+```
+
 Each entry point needs only the peers listed here. The core works on its own.
 
 | Import | Purpose | Peer |
