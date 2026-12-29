@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/devhowyalike/mallware-etc/compare/0.5.0...0.6.0) (2026-12-29)
+
+
+### Features
+
+* **three:** restore full-page viewport alignment after rotation ([cdc7c58](https://github.com/devhowyalike/mallware-etc/commit/cdc7c589fa2d08b7f80a9eae6e7d30b514ed748f))
+
 ## [0.5.0](https://github.com/devhowyalike/mallware-etc/compare/0.4.0...0.5.0) (2026-12-29)
 
 
