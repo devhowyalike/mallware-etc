@@ -17,7 +17,7 @@ After [installing the dependencies](../README.md#try-the-get-busy-starter-exampl
 | Read history | I | Bottom face button |
 | Close history | Escape or I | Right or bottom face button |
 
-Walk up the steps into the gallery. Turn around and return through the doorway. Try walking into the wall beside the opening, then use a room button to jump directly inside.
+Walk up the steps into the gallery. Turn around and return through the doorway. Try walking into the shop beside the opening, then use a room button to jump directly inside. The shop displays are solid too. Their bounds are in `displays` in [place.ts](../apps/starter/place.ts).
 
 `npm run build:starter` writes a separate production build in `apps/starter/dist/`. The library build goes in `dist/` at the repository root.
 
@@ -51,6 +51,8 @@ The visitor stands above the gallery floor. The `arrival` contains eye height, y
 | --- | --- |
 | [Place](../apps/starter/place.ts) | Define available years, locations, section ownership, arrivals, neighbors and walkable space. |
 | [Hall](../apps/starter/hall.ts) | Build the room geometry once and apply year-specific colors. |
+| [Storefronts](../apps/starter/storefronts.ts) | Build the record and shoe shops from boxes. Return the parts that change color by year. |
+| [Shading](../apps/starter/shading.ts) | Darken corners and draw floor tiles in the shared material. |
 | [Page shell](../apps/starter/Shell.svelte) | Render room buttons, the year options and history with [shared Svelte controls](controls.md). |
 | [Building](../apps/starter/building.ts) | Supply a new scene and section for each walkthrough, including the optional mural. |
 | [Starter entry](../apps/starter/main.ts) | Mount the walkthrough and connect travel to controls and history. |

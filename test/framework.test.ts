@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { InstancedMesh, Matrix4 } from 'three'
-import { move } from '@/core/movement.ts'
+import { move, radius } from '@/core/movement.ts'
 import { createCalendar, definePlace } from '@/core/place.ts'
 import { createTravel } from '@/core/travel/agent.ts'
 import { createNetwork } from '@/core/travel/network.ts'
 import { buildHall } from '@/starter/hall.ts'
-import { flight, getBusy, mainFloor, roomAt, spatial, walkable } from '@/starter/place.ts'
+import { displays, flight, getBusy, mainFloor, roomAt, spatial, walkable } from '@/starter/place.ts'
 
 test('a place owns its fallback order and resolves visits without changing preferred years', async () => {
   const calendar = createCalendar(['1900', '1910', '1990'], { '1900': ['1990'] })
@@ -60,7 +60,7 @@ test('a calendar without a matching fallback uses the nearest year and breaks ti
   assert.equal(yearAt(['1920', '1900'], '1910'), '1920')
 })
 
-test('walk through the opening in both directions and stop at the adjacent wall', () => {
+test('walk through the opening in both directions and stop at the shop display', () => {
   const p = spatial.resolve('atrium', '1975').arrival
   move(p, 0, -9, walkable)
   assert.equal(roomAt(p), 'gallery')
@@ -70,7 +70,8 @@ test('walk through the opening in both directions and stop at the adjacent wall'
   assert.equal(mainFloor.height(p.x, p.z), 0)
   move(p, 3, 0, walkable)
   move(p, 0, -9, walkable)
-  assert.ok(p.z > 0 && p.z < 0.5)
+  const front = displays[1][3] + radius
+  assert.ok(p.z >= front && p.z < front + 0.2)
 })
 
 test('GET BUSY shares geometry and material across two rooms and optional artwork', () => {
@@ -80,10 +81,11 @@ test('GET BUSY shares geometry and material across two rooms and optional artwor
     hall.apply(year)
     const batches = hall.scene.children.filter((o) => o instanceof InstancedMesh)
     assert.equal(batches.length, 3)
+    for (const batch of batches) assert.ok(batch.count <= batch.instanceMatrix.count)
     assert.equal(new Set(batches.map((b) => b.geometry)).size, 1)
     assert.equal(new Set(batches.map((b) => b.material)).size, 1)
     const triangles = batches.reduce((n, b) => n + (b.count * b.geometry.index!.count) / 3, 0)
-    assert.equal(triangles, 1020)
+    assert.equal(triangles, 4188)
   }
 })
 
