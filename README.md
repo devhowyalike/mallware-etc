@@ -53,6 +53,8 @@ npm install mallware-etc
 npm view mallware-etc peerDependencies
 ```
 
+To try a local change or an unpublished release, see [Install from source](https://github.com/devhowyalike/mallware-etc/blob/main/docs/install-from-source.md).
+
 Install the peers for the entry points you use. The scene and the framework share your app's copy of Three.js. The core works on its own.
 
 | Import | Purpose | Peer |
@@ -64,21 +66,6 @@ Install the peers for the entry points you use. The scene and the framework shar
 | `mallware-etc/build` | [GLSL template compaction](https://github.com/devhowyalike/mallware-etc/blob/main/docs/three.md#vite-builds) in Vite builds | `typescript` |
 
 Use `createWalkthrough` from `mallware-etc/three` for a managed scene and camera. For multiple scenes or a custom renderer, supply your own frame callback to [`createWalkthroughSession`](https://github.com/devhowyalike/mallware-etc/blob/main/docs/framework.md#supply-a-custom-frame-loop) from `mallware-etc/core`. Both use the same travel, layout and frame scheduling logic.
-
-### Install from source
-
-To test a local change or use a [GitHub release](https://github.com/devhowyalike/mallware-etc/releases) that isn't on npm, run `npm ci` in the framework checkout. See `peerDependencies` in its [package.json](package.json) for supported versions.
-
-From your app's root, set `mallware` to the checkout path. These commands build the library, save the versioned archive in `vendor/` and install it.
-
-```sh
-mallware=../mallware-etc
-mkdir -p vendor
-archive=$(npm pack "$mallware" --pack-destination vendor --silent | tail -n 1)
-npm install "./vendor/$archive"
-```
-
-Commit the archive, package manifest and lockfile in your app so fresh installs use the same build. For a local build, record the framework commit with `git rev-parse HEAD` in the framework checkout.
 
 ## Make a concourse walkable
 
@@ -105,6 +92,20 @@ export function openConcourse(canvas: HTMLCanvasElement, scene: Scene) {
 ```
 
 Call `view.draw()` on the returned view in your frame loop. To walk forward half a meter, call `view.advance(0.5, 0)` before drawing. Call `view.dispose()` when removing the view. See the [walkthrough guide](https://github.com/devhowyalike/mallware-etc/blob/main/docs/framework.md) for multiple destinations, loading and optional [year selection](https://github.com/devhowyalike/mallware-etc/blob/main/docs/framework.md#optional-year-selection).
+
+## Visit the same mall in different years
+
+| 1968 | 2026 |
+| --- | --- |
+| <img src="https://raw.githubusercontent.com/devhowyalike/mallware-etc/main/docs/gallery/fountain-1968.webp" alt="The fountain court in 1968, with concrete pools in front of Strawbridge &amp; Clothier" width="400"> | <img src="https://raw.githubusercontent.com/devhowyalike/mallware-etc/main/docs/gallery/fountain-2026.webp" alt="The fountain court in 2026, with a statue on a rock fountain" width="400"> |
+
+A mall changes over time, and your walkthrough can too. Give each location the years it exists in and let visitors switch between them. If a place isn't available in the chosen year, they see the nearest one or a fallback you choose. Their own year returns when they leave. See [optional year selection](https://github.com/devhowyalike/mallware-etc/blob/main/docs/framework.md#optional-year-selection). Both views are from [Neshaminy Mall 3D](https://neshaminymall3d.com/).
+
+## Add a floor plan and controls
+
+<img src="https://raw.githubusercontent.com/devhowyalike/mallware-etc/main/docs/gallery/floor-plan.webp" alt="A floor plan with a You are here marker, numbered destinations and a year for each one" width="640">
+
+Optional Svelte components cover the interface around your scene. They include a floor plan with a visitor marker, destination buttons, a year picker, history dialogs, a loading screen and a touch joystick. You supply the artwork and styling, as Neshaminy Mall 3D does here. See the [Svelte controls guide](https://github.com/devhowyalike/mallware-etc/blob/main/docs/controls.md).
 
 ## Watch performance as you build
 
