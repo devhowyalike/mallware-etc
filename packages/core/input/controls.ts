@@ -37,6 +37,7 @@ export function pointerControls<T>(
   let hover: PointerEvent | undefined
   let pending: number | undefined
   let hovered: boolean | undefined
+  let releasedAt = -Infinity
   function setHover(active: boolean) {
     if (hovered === active) return
     hovered = active
@@ -57,9 +58,15 @@ export function pointerControls<T>(
     cancelHover()
     setHover(false)
   }
+  // Only the pointer that started the drag can end it.
+  function endDrag(time: number, pointerId?: number) {
+    if (!drag.active) return
+    drag.reset(pointerId)
+    if (!drag.active) releasedAt = time
+  }
   function resetPointer() {
     clearHover()
-    drag.reset()
+    endDrag(performance.now())
   }
   function pointerLook(dx: number, dy: number, sensitivity: number) {
     look(dx * sensitivity, (inverted() ? -dy : dy) * sensitivity)
@@ -104,7 +111,10 @@ export function pointerControls<T>(
   canvas.addEventListener(
     'pointerup',
     (e) => {
-      if (!drag.tap(e)) return
+      const { active } = drag
+      const tapped = drag.tap(e)
+      if (active && !drag.active) releasedAt = e.timeStamp
+      if (!tapped) return
       const target = targetAt(e)
       if (e.pointerType === 'mouse') setHover(!!target)
       if (target) activate(target)
@@ -115,7 +125,7 @@ export function pointerControls<T>(
     },
     { signal }
   )
-  const cancel = (e: PointerEvent) => drag.reset(e.pointerId)
+  const cancel = (e: PointerEvent) => endDrag(e.timeStamp, e.pointerId)
   canvas.addEventListener('pointerleave', clearHover, { signal })
   canvas.addEventListener('pointercancel', cancel, { signal })
   canvas.addEventListener('lostpointercapture', cancel, { signal })
@@ -138,6 +148,15 @@ export function pointerControls<T>(
     { signal }
   )
   return {
+    // True from the press until that pointer lifts, even while it rests.
+    get dragging() {
+      return drag.active
+    },
+    // When the last drag ended, on the animation frame clock. A release can
+    // fall between frames, so polling dragging alone would miss it.
+    get releasedAt() {
+      return releasedAt
+    },
     // Invalidate a stale target without interrupting an active drag.
     clearHover,
     reset: resetPointer,
