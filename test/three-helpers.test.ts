@@ -15,6 +15,7 @@ import {
 } from 'three'
 import {
   canvasY,
+  createPageViewport,
   drawList,
   frameViewport,
   MirrorBatches,
@@ -131,4 +132,64 @@ test('restoring a reflection only unhides objects that the pass itself hid', () 
   mirror.restore()
   assert.equal(outside.visible, true)
   assert.equal(hidden.visible, false)
+})
+
+test('a full-page gallery restores toolbar alignment without resizing or fighting zoom', () => {
+  const controller = new AbortController()
+  const layouts: number[][] = []
+  const writes: number[] = []
+  const page = Object.assign(new EventTarget(), {
+    innerWidth: 400,
+    innerHeight: 720,
+    screen: { width: 400, height: 900 },
+    visualViewport: { scale: 1 },
+    scrollY: 0,
+    scrollTo(_x: number, y: number) {
+      assert.equal(layouts.at(-1)?.[0], y)
+      this.scrollY = y
+      writes.push(y)
+    },
+  })
+  const camera = new PerspectiveCamera()
+  const resize = createPageViewport(
+    camera,
+    controller.signal,
+    (top, height, extended) => {
+      layouts.push([top, height, Number(extended)])
+    },
+    page
+  )
+  const reset = () => {
+    page.scrollY = 0
+    page.dispatchEvent(new Event('scroll'))
+  }
+  resize(false)
+  reset()
+  assert.deepEqual(writes, [])
+  resize(true)
+  page.innerWidth = 900
+  page.innerHeight = 320
+  assert.deepEqual(resize(true), { width: 900, height: 400 })
+  resize(true)
+  reset()
+  page.dispatchEvent(new Event('scroll'))
+  page.visualViewport.scale = 2
+  reset()
+  page.visualViewport.scale = 1
+  assert.deepEqual(writes, [72, 80, 80])
+  assert.deepEqual(layouts, [
+    [0, 720, 0],
+    [72, 900, 1],
+    [80, 400, 1],
+  ])
+  page.innerHeight = 400
+  resize(true)
+  reset()
+  assert.equal(camera.view?.enabled, false)
+  assert.deepEqual(layouts.at(-1), [0, 400, 0])
+  page.innerHeight = 320
+  resize(true)
+  controller.abort()
+  reset()
+  assert.deepEqual(writes, [72, 80, 80, 80])
 })
