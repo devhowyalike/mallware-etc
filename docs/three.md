@@ -23,6 +23,18 @@ For multiple scenes, share a renderer between views and use [a custom frame loop
 
 The [mirror crop](../packages/three/restrict-mirror.ts) bounds a reflection to the texels visible through its panes. The app supplies the reflector and panes. [Mirror passes](#visibility-and-mirror-targets) manage target sizing and release. The [graphics tests](../test/three-helpers.test.ts) check camera orientation, pass isolation, instance uploads and quality changes.
 
+## Full-page canvases
+
+Call `createPageViewport(camera, signal, layout)` once per full-page view.
+Call the returned resize function with `true` to draw under browser toolbars
+or `false` for the visible viewport alone. Use the returned width and height
+with `resizeDrawingBuffer(renderer, width, height, ratio)`. It returns true
+only when the size or pixel ratio changed. The synchronous `layout(top, height, extended)`
+callback applies the page styles before alignment and runs only when those
+values change. While extended, the helper restores the scroll position after
+rotation without redrawing or interfering with pinch zoom. Abort the signal
+on disposal. Keep using `frameViewport` for embedded views.
+
 ## Attach a texture to an area
 
 Use [asset policies](framework.md#prepare-assets-for-a-location-or-floor)

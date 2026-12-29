@@ -1,10 +1,10 @@
-import { PerspectiveCamera, type Scene, Vector2 } from 'three'
+import { PerspectiveCamera, type Scene } from 'three'
 import { createMovement, move, type Walkable } from '@/core/movement.js'
 import type { Arrival } from '@/core/spatial/coordinates.js'
 import { setCameraPose } from '@/three/camera.js'
 import { drawingRatio } from '@/three/quality.js'
 import { createRenderer } from '@/three/renderer.js'
-import { frameViewport } from '@/three/viewport.js'
+import { frameViewport, resizeDrawingBuffer } from '@/three/viewport.js'
 
 // Keep the view independent of the page's controls and travel transitions.
 export function createView({
@@ -31,7 +31,6 @@ export function createView({
     moveBy: (dx, dz) => move(player, dx, dz, walkable),
     eyeY,
   })
-  const size = new Vector2()
   let dirty = true
   function invalidate() {
     dirty = true
@@ -41,18 +40,8 @@ export function createView({
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
     const ratio = drawingRatio(2, w, h, devicePixelRatio)
-    // The initial observer notification can repeat the synchronous resize.
-    // Rewriting either canvas dimension would clear the backing buffer.
-    renderer.getSize(size)
-    if (
-      size.x === w &&
-      size.y === h &&
-      renderer.getPixelRatio() === ratio &&
-      camera.aspect === w / h
-    )
-      return
+    if (!resizeDrawingBuffer(renderer, w, h, ratio) && camera.aspect === w / h) return
     frameViewport(camera, w, h)
-    renderer.setDrawingBufferSize(w, h, ratio)
     invalidate()
   }
   const observer = new ResizeObserver(resize)

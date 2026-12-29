@@ -96,10 +96,10 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     import { shaders } from 'mallware-etc/build'
     assert.equal(await shaders.transform('const s = \`void main() {// test\\n}\`','/src/widget.ts'),'const s = \`void main() {\\n}\`')
     import { PerspectiveCamera, Frustum } from 'three'
-    import { firstViewSteps, prepareMeshes, stagedSection, stagedView, prepareFirstView, meshUploads, areaPreparation, textureAssets, GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
+    import { createPageViewport, resizeDrawingBuffer, firstViewSteps, prepareMeshes, stagedSection, stagedView, prepareFirstView, meshUploads, areaPreparation, textureAssets, GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
     import { GraphicsStartupError as StartupError } from 'mallware-etc/three/graphics-error'
     assert.equal(GraphicsStartupError, StartupError)
-    for (const operation of [firstViewSteps, prepareMeshes, stagedSection, stagedView, prepareFirstView, meshUploads])
+    for (const operation of [createPageViewport, resizeDrawingBuffer, firstViewSteps, prepareMeshes, stagedSection, stagedView, prepareFirstView, meshUploads])
       assert.equal(typeof operation, 'function')
     assert.equal(typeof areaPreparation, 'function')
     assert.equal(typeof textureAssets, 'function')

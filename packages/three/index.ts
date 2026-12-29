@@ -30,6 +30,12 @@ export { DestinationSelector, type DestinationTarget, volumeBox } from '@/three/
 export { type TextureAttachment, textureAssets } from '@/three/textures.js'
 export { assetName, traceRender } from '@/three/trace.js'
 export { createView } from '@/three/view.js'
-export { canvasY, frameViewport, viewportY } from '@/three/viewport.js'
+export {
+  canvasY,
+  createPageViewport,
+  frameViewport,
+  resizeDrawingBuffer,
+  viewportY,
+} from '@/three/viewport.js'
 export { viewFrustum, visibleMeshes } from '@/three/visibility.js'
 export { createWalkthrough, type Visit, type WalkthroughPlace } from '@/three/walkthrough.js'
