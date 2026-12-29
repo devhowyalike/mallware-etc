@@ -106,6 +106,12 @@ export function openConcourse(canvas: HTMLCanvasElement, scene: Scene) {
 
 Call `view.draw()` on the returned view in your frame loop. To walk forward half a meter, call `view.advance(0.5, 0)` before drawing. Call `view.dispose()` when removing the view. See the [walkthrough guide](https://github.com/devhowyalike/mallware-etc/blob/main/docs/framework.md) for multiple destinations, loading and optional [year selection](https://github.com/devhowyalike/mallware-etc/blob/main/docs/framework.md#optional-year-selection).
 
+## Watch performance as you build
+
+<img src="https://raw.githubusercontent.com/devhowyalike/mallware-etc/main/docs/gallery/stats-panel.webp" alt="The stats panel over the GET BUSY atrium, showing 120 FPS, 3 draw calls and 4,188 triangles" width="640">
+
+The optional stats panel shows frame rate, estimated dropped frames, draw calls and triangles while you walk. Press **F3** to show or hide it. You can also turn on frame recording, then press **Shift+R** to start and stop a recording and save it as a CSV. The starter doesn't include the panel. See the [performance panel guide](https://github.com/devhowyalike/mallware-etc/blob/main/docs/controls.md#optional-performance-panel) to add it to your app.
+
 ## Develop and verify
 
 - `npm run build` writes JavaScript modules, declarations and Svelte components to `dist/`. The archive contains the library, manifest, README with its logo, license, notice and [changelog](CHANGELOG.md).
