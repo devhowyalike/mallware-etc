@@ -117,3 +117,69 @@ test('locked movement uses configured sensitivity, inversion and cleanup', () =>
   move()
   assert.deepEqual(moves, [[2, -1]])
 })
+
+test('a drag stays active while its pointer rests and records when that pointer ends it', () => {
+  const doc = Object.assign(new EventTarget(), { pointerLockElement: null as unknown })
+  const canvas = Object.assign(new EventTarget(), {
+    ownerDocument: doc,
+    focus() {},
+    setPointerCapture() {},
+    classList: { toggle() {} },
+  })
+  const controls = pointerControls(canvas as unknown as HTMLCanvasElement, {
+    look() {},
+    walking() {},
+    dismissHint() {},
+    reset() {},
+    inverted: () => false,
+    targetAt: () => undefined,
+    activate() {},
+    lockedAction() {},
+  })
+  function pointer(action: string, pointerId: number, time: number, clientX = 0) {
+    const event = Object.assign(new Event(action), {
+      pointerType: 'touch',
+      pointerId,
+      button: 0,
+      clientX,
+      clientY: 0,
+    })
+    Object.defineProperty(event, 'timeStamp', { value: time })
+    canvas.dispatchEvent(event)
+  }
+  assert.equal(controls.dragging, false)
+  assert.equal(controls.releasedAt, -Infinity)
+  let time = 0
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    const previous = controls.releasedAt
+    // The press counts before any movement.
+    pointer('pointerdown', 1, ++time)
+    assert.ok(controls.dragging)
+    pointer('pointermove', 1, ++time, 40)
+    pointer('pointerdown', 2, ++time)
+    pointer(end, 2, ++time)
+    assert.ok(controls.dragging, `${end} of a second pointer`)
+    assert.equal(controls.releasedAt, previous)
+    pointer(end, 1, ++time)
+    assert.equal(controls.dragging, false, end)
+    assert.equal(controls.releasedAt, time)
+    // Browsers send this after a release. It must not move the time.
+    pointer('lostpointercapture', 1, time + 100)
+    assert.equal(controls.releasedAt, time)
+  }
+  // A tap ends the drag before its action runs.
+  pointer('pointerdown', 3, ++time)
+  pointer('pointerup', 3, ++time)
+  assert.equal(controls.releasedAt, time)
+  for (const stop of [controls.reset, controls.dispose]) {
+    pointer('pointerdown', 4, ++time)
+    const before = performance.now()
+    stop()
+    assert.equal(controls.dragging, false)
+    assert.ok(controls.releasedAt >= before)
+  }
+  // Without an active drag there is nothing to release.
+  const last = controls.releasedAt
+  controls.reset()
+  assert.equal(controls.releasedAt, last)
+})
