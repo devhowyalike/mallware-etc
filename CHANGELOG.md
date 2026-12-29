@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/devhowyalike/mallware-etc/compare/0.4.0...0.5.0) (2026-12-29)
+
+
+### Features
+
+* **input:** report whether a drag is active and when it ended ([2d16cd6](https://github.com/devhowyalike/mallware-etc/commit/2d16cd6a8f0591f85259be50b4cc35b497492f77))
+
 ## [0.4.0](https://github.com/devhowyalike/mallware-etc/compare/0.3.0...0.4.0) (2026-12-28)
 
 
