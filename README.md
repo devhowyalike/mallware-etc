@@ -35,7 +35,7 @@ The starter example has two rooms, two shop fronts and a short flight of stairs.
 
 ### Install the package
 
-Install the package with Three.js. The framework shares your app's copy.
+Install the package alongside Three.js, which your app and the framework share.
 
 ```sh
 npm install mallware-etc three
