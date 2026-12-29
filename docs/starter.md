@@ -6,7 +6,7 @@ Start here if you want to build a new place or test a change to the framework.
 
 ## Try it
 
-After [installing the dependencies](../README.md#try-the-get-busy-starter-example), run `npm run starter` from the repository root. Open the local URL Vite prints. Use WASD, the arrow keys, the on-screen controls or the left stick to walk and turn. The room buttons jump to fixed views. Drag on the canvas with a mouse or finger to look around.
+After [installing the dependencies](../README.md#try-the-starter), run `npm run starter` from the repository root. Open the local URL Vite prints. Use WASD, the arrow keys, the on-screen controls or the left stick to walk and turn. The room buttons jump to fixed views. Drag on the canvas with a mouse or finger to look around.
 
 | Action | Keyboard | Standard controller |
 | --- | --- | --- |
