@@ -248,3 +248,24 @@ It compacts GLSL templates in TypeScript under `src/` during builds. Use `/* gls
 templates without the literal text `void main(`. Use `await compactShaders(source)`
 to apply the same transform outside Vite. The plugin preserves interpolations
 and directive line breaks. The runtime entry points do not load TypeScript.
+
+## Static visibility and texture limits
+
+Use `trimDrawRange(mesh, sections)` for a merged mesh with consecutive sections.
+Each `{ box, end }` gives world bounds and the exclusive end in index units
+(vertices for non-indexed geometry). The first section starts at zero.
+The helper keeps one contiguous draw between the first and last visible boxes.
+Include any shader displacement in the boxes. For static instances use
+`trimInstanceTail(batch, { padding: 0.02 })` after placement, or supply
+`{ boxes, stride }` for equal groups of instances. Only trailing groups are
+skipped so depth ties preserve their order.
+
+These helpers own the mesh's before and after render callbacks. They restore
+the initial range or count after drawing. Rebind after changing geometry or
+placement. `cachedFrustum(camera)` borrows a shared frustum for immediate
+read-only checks. A different camera or a matrix change invalidates it.
+
+Call `const apply = compressedTextureQuality(texture)` once per compressed 2D
+map with a descending mip chain. Use `apply({ maxWidth: 512, anisotropy: 2 })`
+when quality changes. The smallest available mip is the lower limit. Switching
+back reuses the original levels and changing only filtering keeps the allocation.

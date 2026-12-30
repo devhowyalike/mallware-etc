@@ -302,3 +302,118 @@ test('stats follow the active dialog, restore focus and persist layout choices',
   await click('Expand stats')
   assert.ok(await page.locator('#stats-details').isVisible())
 })
+
+test('native dialog actions share dismissal, tab boundaries and controller selection', async (t) => {
+  const { page } = await controls(t)
+  const result = await page.evaluate(async () => {
+    const ui = '/packages/svelte/dialogs.ts'
+    const core = '/packages/core/input/focus.ts'
+    const { createDialogs }: typeof import('@/svelte') = await import(ui)
+    const { createControllerFocus, wrapTab }: typeof import('@/core') = await import(core)
+    const dialogs = createDialogs<string>({ base: 'lobby', scrollbar: {} })
+    const [top, base] = ['lift', 'lobby'].map((id) => {
+      const el = document.createElement('dialog')
+      el.id = id
+      el.innerHTML =
+        '<button>Close</button><button disabled>Hidden</button><select><option>A</option><option>B</option></select>'
+      document.body.append(el)
+      const binding = dialogs.modal(el, { id })
+      return { el, binding }
+    })
+    dialogs.showModal('lobby')
+    dialogs.showModal('lift')
+    const entry = dialogs.activeModal()!
+    const focus = createControllerFocus({ first: 'select' })
+    entry.dialog.focus()
+    for (const key of ['down', 'right'])
+      focus.controlDialog(
+        entry,
+        {
+          look: { y: 0 },
+          pressed(name) {
+            return name === key
+          },
+        },
+        0
+      )
+    const selected = (document.activeElement as HTMLSelectElement).value
+    wrapTab(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }), entry.dialog)
+    const wrapped = document.activeElement?.tagName
+    let dismissed = 0
+    top.binding.update({
+      id: 'lift',
+      dismiss() {
+        dismissed++
+      },
+    })
+    for (const repeat of [false, true])
+      top.el.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', repeat, cancelable: true })
+      )
+    top.el.close()
+    const active = dialogs.activeDialog()?.id
+    dialogs.closeDialogs()
+    for (const { binding, el } of [top, base]) {
+      binding.destroy()
+      el.remove()
+    }
+    const root = document.createElement('section')
+    root.innerHTML =
+      '<canvas tabindex="0"></canvas><button>Next</button><button class="priority">Choose</button>'
+    document.body.append(root)
+    const canvas = root.querySelector('canvas')!
+    const { controlWalkthrough } = createControllerFocus({
+      toolbar: { scope: 'section', priority: '.priority', groups: ['button:not(.priority)'] },
+    })
+    const order = []
+    for (const key of ['down', 'down', 'back']) {
+      controlWalkthrough(
+        canvas,
+        {
+          move: { x: 0, y: 0 },
+          look: { x: 0, y: 0 },
+          pressed(name) {
+            return name === key
+          },
+        },
+        () => {},
+        () => {}
+      )
+      order.push(document.activeElement?.textContent)
+    }
+    root.remove()
+    return { selected, wrapped, dismissed, active, order }
+  })
+  assert.deepEqual(result, {
+    selected: 'B',
+    wrapped: 'BUTTON',
+    dismissed: 1,
+    active: 'lobby',
+    order: ['Choose', 'Next', ''],
+  })
+})
+
+test('cleanup and Back from a replaced dialog leave its new registration intact', async (t) => {
+  const { page } = await controls(t)
+  const result = await page.evaluate(async () => {
+    const ui = '/packages/svelte/dialogs.ts'
+    const { createDialogs }: typeof import('@/svelte') = await import(ui)
+    const dialogs = createDialogs()
+    const old = document.createElement('dialog')
+    old.id = 'ticket'
+    document.body.append(old)
+    const binding = dialogs.modal(old, { id: old.id })
+    const current = old.cloneNode() as HTMLDialogElement
+    old.replaceWith(current)
+    const replacement = dialogs.modal(current, { id: current.id })
+    dialogs.showModal(current.id)
+    dialogs.dismissDialog(old)
+    binding.destroy()
+    const active = dialogs.activeDialog() === current
+    dialogs.dismissDialog(current)
+    replacement.destroy()
+    current.remove()
+    return { active, closed: !current.open }
+  })
+  assert.deepEqual(result, { active: true, closed: true })
+})

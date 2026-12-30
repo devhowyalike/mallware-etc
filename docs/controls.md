@@ -218,3 +218,53 @@ for cleanup. Press Shift+R again to stop and save the CSV.
 The host styles `#walkthrough-stats` and positions it at the viewport origin
 when `.placed` is set. Supply `activeDialog` for modal interaction and a
 children snippet receiving a picker for application settings.
+
+## Travel and native controls
+
+`createTravelCover` from Core drives the Svelte LoadingScreen markup. Construct
+one controller per screen and call `ready(reducedMotion)` after startup.
+
+```ts
+const cover = createTravelCover(screen, walkthrough, {
+  styles: { lift: { cover: 200, reveal: 300, fadeWhenReady: true } },
+})
+travel.subscribe(({ progress }) => cover.progress(progress))
+await cover.transition({ kind: 'lift', message, reducedMotion, prepare, arrive })
+```
+
+The style keys define valid transition kinds. Durations are milliseconds.
+Styles with custom `frames` expose normalized `coverProgress` for camera
+animation. Plain fades and reduced motion leave it at zero.
+An optional theme callback applies the supplied theme and returns its cleanup.
+Reject or queue concurrent requests in your app. The cover rejects overlap.
+Use `hold: () => cover.phase === 'arriving'` in the session. A cached trip
+with reduced motion skips the cover and still waits for async placement.
+
+`createDialogs<Id>` from Svelte returns a `modal` action, `showModal`,
+`activeModal`, `activeDialog`, `isDialogOpen`, `dismissDialog` and
+`closeDialogs`. Match the action id to the native dialog id. Set `base` for a
+dialog that can remain beneath one other dialog. Use `panel` for non-modal
+controls. A `[data-dialog-close]` button and backdrop use the same optional
+dismiss callback. A `.dialog-body` scroller should be focusable. Opt into
+`scrollbar: {}` with styles for a fixed `.dialog-scrollbar` and its child thumb.
+The track starts below `.dialog-heading` or the `.close` button and ends above
+`.dialog-footer`. Add `.dialog-sticky` to the dialog for a sticky heading so
+focus scrolling accounts for its height.
+
+Core's `wrapTab(event, dialog)` handles unmodified Tab and Shift+Tab at focus
+boundaries when called by a keyboard handler. Pass the active modal, controller
+sample and elapsed seconds to `createControllerFocus({ first: 'select' }).controlDialog`.
+Create the controller once. For walkthrough buttons, configure `toolbar` with
+a `scope` selector matching a canvas ancestor and `groups` of disjoint button
+selectors in traversal order. An optional `priority` selector gives a new
+prompt the first choice without interrupting an existing selection.
+`keepFocus` identifies controls awaiting a trusted key press. Call
+`controlWalkthrough(canvas, sample, reveal, back)` before gameplay actions and
+stop if it returns true. Style the `.gamepad-focus` class for D-pad focus.
+
+For browser audio create one Core `createAudioOutput({ level: 0.5, fade: 0.08 })`
+per experience. Call `setEnabled(on, onWaiting)` inside the gesture. When
+waiting, install `watchUnlock(window, ignoreEvent)` and use its returned
+cleanup on state change. Check `enabled` before playing audio. Reading `ctx`
+or `master` before the first `setEnabled` call or after `dispose()` throws.
+Call `dispose()` on teardown.
