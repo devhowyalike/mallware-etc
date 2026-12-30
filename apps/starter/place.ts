@@ -1,12 +1,16 @@
-import type { Point } from '@/core'
 import {
+  type Arrival,
+  type Bounds,
   blocked,
   bounds,
+  collectActions,
+  contextActions,
   createCalendar,
   createSpatial,
   defineFloor,
   definePlace,
   floorLocator,
+  type Point,
   radius,
   stairFlight,
   within,
@@ -21,6 +25,16 @@ export const walls = shopCenters.map((x) => bounds(x, 0, 3.5, 0.3))
 // Keep visitors in front of the bins and shelves beside the opening.
 export const displays = shopCenters.map((x) => bounds(x, 0.36, 2.9, 0.42))
 const obstacles = [...walls, ...displays]
+
+// Aim at the same span that blocks walking. The displays face the atrium.
+function shop([left, , right, front]: Bounds, label: string, history: string) {
+  return {
+    label,
+    action: { kind: 'dialog', id: 'story', label, history },
+    when: ({ player }: { player: Arrival }) => player.z > front,
+    target: { kind: 'facade', axis: 'z', at: front, span: [left, right], maxPitch: 0.6 },
+  } as const
+}
 
 function room(z: number) {
   const position = { x: 0, y: mainFloor.height(0, z), z }
@@ -70,6 +84,18 @@ export const getBusy = definePlace({
       site: room(6),
       history:
         'The atrium opened in 1975 with cream walls, dark brown trim and orange awnings. The 1999 renovation brought pale walls, slate trim, teal awnings and a lighter tile floor.',
+      actions: {
+        records: shop(
+          displays[0],
+          'Record shop',
+          'The record shop displays ten albums on the wall. You can spot the same five sleeve colors in the wooden bins below.'
+        ),
+        shoes: shop(
+          displays[1],
+          'Shoe shop',
+          'Follow the colors across the three shelves. The shopkeeper shifts each color one place to the left on the shelf above.'
+        ),
+      },
     },
     gallery: {
       section: 'hall',
@@ -84,6 +110,10 @@ export const getBusy = definePlace({
   },
 })
 export type Room = keyof typeof getBusy.locations
+const shops = collectActions(getBusy.locations)
+export type Shop = keyof typeof shops
+export const shopIds = Object.keys(shops) as Shop[]
+export const shopActions = contextActions(shops)
 export const rooms = (Object.keys(getBusy.locations) as Room[]).map((id, index) => ({
   id,
   label: getBusy.locations[id].label,

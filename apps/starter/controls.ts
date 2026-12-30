@@ -1,21 +1,33 @@
-import { createGamepadReader, modified, movementKeys, pointerDrag, pollGamepads } from '@/core'
+import {
+  createControllerFocus,
+  createGamepadReader,
+  modified,
+  movementKeys,
+  pointerDrag,
+  pollGamepads,
+  wrapTab,
+} from '@/core'
 import { type Room, rooms } from '@/starter/place.ts'
+import type { MountedDialog } from '@/svelte'
 import type { createView } from '@/three'
 
 export function starterControls(
   canvas: HTMLCanvasElement,
-  view: Pick<ReturnType<typeof createView>, 'advance'>,
   {
-    dialog,
+    advance,
+    activeModal,
     visit,
     history,
+    inspect,
     cycle,
     nextRoom,
     loading,
   }: {
-    dialog: HTMLDialogElement
+    advance: ReturnType<typeof createView>['advance']
+    activeModal(): MountedDialog | undefined
     visit(room: Room): void
     history(): void
+    inspect(): boolean
     cycle(): void
     nextRoom(): void
     loading(): boolean
@@ -35,12 +47,15 @@ export function starterControls(
       if (e.key === 'Escape') canvas.focus()
       return
     }
-    if (dialog.open) {
-      if (e.code === 'KeyI' && !e.repeat) dialog.close()
+    const modal = activeModal()
+    if (modal) {
+      if (e.key === 'Tab') wrapTab(e, modal.dialog)
+      if (e.code === 'KeyI' && !e.repeat) modal.dismiss()
       return
     }
     if (keys.press(e.code, e.repeat)) return e.preventDefault()
     if (e.repeat) return
+    if (e.code === 'KeyE') inspect()
     if (e.code === 'KeyI') history()
     if (e.code === 'KeyY') cycle()
     if (e.code.startsWith('Digit')) {
@@ -63,7 +78,7 @@ export function starterControls(
         (e) => keys.release(e.pointerId)
     // Keyboard and assistive clicks have no pointer press to hold.
     button.onclick = (e) => {
-      if (e.detail || loading() || dialog.open) return
+      if (e.detail || loading() || activeModal()) return
       keys.press(code, false, 'step')
       walk(0.1)
       keys.release('step')
@@ -76,13 +91,18 @@ export function starterControls(
   }
   canvas.onpointermove = (e) => {
     const delta = drag.move(e)
-    if (delta && !dialog.open && !loading()) view.advance(0, -delta.x * 0.0038, delta.y * 0.0038)
+    if (delta && !activeModal() && !loading()) advance(0, -delta.x * 0.0038, delta.y * 0.0038)
   }
   canvas.onpointerup =
     canvas.onpointercancel =
     canvas.onlostpointercapture =
       (e) => drag.reset(e.pointerId)
 
+  const focus = createControllerFocus({
+    toolbar: { scope: 'body', priority: '#shops button', groups: ['header button'] },
+  })
+  // The toolbar stays visible and Back only needs to return focus to the canvas.
+  const noop = () => {}
   const poll = pollGamepads(
     navigator,
     createGamepadReader(
@@ -91,6 +111,10 @@ export function starterControls(
         back: { index: 1 },
         year: { index: 4 },
         visit: { index: 5 },
+        up: { index: 12 },
+        down: { index: 13 },
+        left: { index: 14 },
+        right: { index: 15 },
       },
       {
         allowUnmapped: true,
@@ -105,21 +129,27 @@ export function starterControls(
   function update(dt: number) {
     const input = poll()
     const pad = input && document.hasFocus() ? input : undefined
-    if (dialog.open) {
-      if (pad?.pressed('back') || pad?.pressed('confirm')) dialog.close()
+    if (!pad?.active && !keys.active) return
+    const modal = activeModal()
+    if (modal) {
+      if (pad?.pressed('back')) modal.dismiss()
+      else if (pad?.active) focus.controlDialog(modal, pad, dt)
       return
     }
     if (loading()) return
-    if (pad?.pressed('confirm')) return history()
+    if (pad?.active && focus.controlWalkthrough(canvas, pad, noop, noop)) return
+    if (pad?.pressed('confirm')) {
+      if (!inspect()) history()
+      return
+    }
     if (pad?.pressed('year')) return cycle()
     if (pad?.pressed('visit')) return nextRoom()
-    if (!keys.active && !pad?.active) return
     walk(dt, pad)
   }
   function walk(dt: number, pad?: ReturnType<typeof poll>) {
     const forward = keys.forward - (pad?.move.y ?? 0)
     const turn = keys.turn + (pad?.move.x ?? 0) + (pad?.look.x ?? 0)
-    view.advance(forward * dt * 3, -turn * dt * 2, (pad?.look.y ?? 0) * dt * 1.4)
+    advance(forward * dt * 3, -turn * dt * 2, (pad?.look.y ?? 0) * dt * 1.4)
   }
   return { reset, update }
 }

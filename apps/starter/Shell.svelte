@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { getBusy, rooms, roomTitle } from '@/starter/place.ts'
-  import { Destinations, HistoryDialog } from '@/svelte'
+  import { getBusy, rooms, roomTitle, shopActions, shopIds } from '@/starter/place.ts'
+  import { ContextPrompt, Destinations, HistoryDialog } from '@/svelte'
 
   const first = getBusy.locations[getBusy.start]
   const arrival = getBusy.arrival(getBusy.start, getBusy.calendar.years[0])
@@ -31,11 +31,18 @@
           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
     </label>
-    <button id="history" aria-keyshortcuts="I">History</button>
+    <ContextPrompt id="history" aria-keyshortcuts="I" prompt={{ label: 'History', dialog: 'story' }} />
   </div>
 </header>
 <HistoryDialog title={first.label} caption={name} paragraphs={[first.history]} />
 <footer>
+  <div id="shops" aria-live="polite">
+    {#each shopIds as id (id)}
+      <ContextPrompt {id} hidden aria-keyshortcuts="E" prompt={shopActions.prompt(id, undefined)}>
+        <kbd aria-hidden="true">E</kbd>
+      </ContextPrompt>
+    {/each}
+  </div>
   <div class="movement">
     <span id="touchHelp">Hold the on-screen arrows to move. Swipe to look.</span>
     <span id="keyboardHelp">Walk and turn with WASD or the arrow keys. Drag to look.</span>

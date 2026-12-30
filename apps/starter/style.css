@@ -108,9 +108,24 @@ button[aria-current='location'],
 button:active {
   background: var(--accent);
 }
-:focus-visible {
+:focus-visible,
+.gamepad-focus {
   outline: 3px solid #49f2e0;
   outline-offset: 2px;
+}
+#shops {
+  display: flex;
+  justify-content: center;
+}
+#shops button {
+  white-space: nowrap;
+  box-shadow: 0 2px 8px #14292a66;
+}
+kbd {
+  margin-right: 0.6em;
+  border: 1px solid;
+  padding: 1px 5px;
+  font: inherit;
 }
 #pad {
   display: flex;
