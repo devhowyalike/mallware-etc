@@ -23,7 +23,7 @@ The components leave styling to each app. GET BUSY has a [separate stylesheet](.
 
 Run `node --import tsx --test test/starter.test.ts` to exercise the production page, its markup before JavaScript runs and the development server.
 
-## Pointer movement and hints
+## Pointer movement
 
 Bind [`pointerControls`](input.md#pointer-controls) once when the canvas mounts.
 Choose the cleanup method according to what changed.
@@ -48,16 +48,83 @@ child span as the knob.
 <Joystick label="Move around the gallery" bind:stick />
 ```
 
-Use `createHint` with a reactive preference and a shared `SvelteSet` of
-dismissed IDs. Set `duration` and the `timing` fields in milliseconds.
-Call `hint.update(id)` when the target changes. Render `hint.visible` and
-use `{@attach hint.timer}` on its row to pause expiry on hover and focus.
+## Notifications
 
-To keep an action available briefly when the visitor turns away, create
-`const reach = promptGrace(hint, secondsFor)` with durations in seconds.
-Drive the hint through `reach.update(id, allowGrace)` and read `reach.target`
-for actions. Pass `undefined` for a missed target and allow grace only
-while the visitor remains in range. See the [controls example](../test/Controls.svelte).
+Use one `createNotifications` manager per experience. The core export owns
+scheduling, priority and history. The Svelte export adds reactive getters and
+DOM attachments. Register one source per kind in the priority list. Use unique
+keys across kinds to identify saved choices. All times are milliseconds
+except the seconds returned by the optional controller grace callback.
+
+```svelte
+<script lang="ts">
+  import { onDestroy } from 'svelte'
+  import { createNotifications, promptGrace } from 'mallware-etc/svelte'
+
+  type Item = { kind: 'art' | 'tour'; key: string; label: string }
+  const notices = createNotifications<Item>({
+    priority: ['art', 'tour'], duration: 6000,
+    onAccept: item => console.log(item.label)
+  })
+  const art = notices.source<string>('art', {
+    dwell: 750, switch: 1000,
+    describe: id => ({ kind: 'art', key: 'art-' + id, label: 'Inspect ' + id })
+  })
+  const reach = promptGrace(art, () => 0.5)
+  const tour = notices.context<string>('tour', {
+    cooldown: 15000,
+    describe: (id, variant) => ({
+      kind: 'tour', key: 'tour-' + id + variant, label: variant + ' tour of ' + id
+    })
+  })
+  onDestroy(() => { reach.clear(); notices.reset() })
+</script>
+
+<div {@attach notices.observe}>
+  {#if notices.active}
+    {#key notices.active.key}
+      <aside aria-label="Suggestion" tabindex="-1" style="touch-action: pan-y" {@attach notices.banner}>
+        <button onclick={() => notices.accept()}>{notices.active.label}</button>
+        <button data-dismiss onclick={notices.dismiss}>Dismiss</button>
+      </aside>
+    {/key}
+  {/if}
+</div>
+```
+
+- Drive `reach.update(id, allowGrace, deliberate)` on scene changes. Without
+  grace use `art.update(id, deliberate)`. An approach matching `quick(id)`
+  uses `approach` instead of the dwell or switch delay. Passing `undefined`
+  ends unfinished dwell. Looking away preserves qualified choices and the
+  remaining reading time. Use `reach.target` for controller actions and
+  `art.target` for immediate reach, including when `art.enabled` is false.
+  Use `art.blocked` for a temporary conflict with another control.
+- Call `tour.visit('studio', { context: 'east', variant: 'evening', delay: 8000 })`
+  and feed `notices.advance(elapsedMs)` only active exploration time. Read
+  `tour.pending` to prepare assets. A new room restarts the countdown while
+  the original offer stays stable within its context. A variant change
+  within that context suppresses a repeat. Pass `eligible: false` to stop
+  a countdown, `enabled: false` to disable the offer or `tour.visit()` to
+  leave the area. The optional `locked()` gate runs only when ready.
+  Cooldown starts at retirement and runs alongside the next countdown.
+- Hover or focus holds the active item against replacement. Native modal
+  dialogs pause reading and exploration. Core renderers can call
+  `hold(boolean)` and `pause(boolean)` directly. Use `suspended` during an
+  arrival to hide the banner, retire a displayed proximity suggestion and
+  preserve a context offer. Reset individual proximity sources on a view
+  change. Call `reset()` on the manager to end the session.
+- Opening the history panel with `notices.open = true` marks it read and
+  retires the displayed choice. Queued choices wait until it closes. Bind
+  the bell to `unread`, render `entries` keyed by item key and attach
+  `notices.row` to each row. Use native buttons with accessible names.
+  Swipe activates the row's `[data-dismiss]` button. Use `touch-action: pan-y`
+  and skip any additional exit animation on `[data-swiped]`.
+- Call `notices.clearAndFocus(panel, item)` to remove one entry and focus
+  the next dismiss button or the panel's `.close` button. Omitting the
+  item clears history and restores eligibility. The core equivalents are
+  `clear(item)` and `clear()`. Use `restore()` to rearm dismissed targets
+  without clearing history or changing preferences. Bind the restore
+  control to `restorableCount`. See the [gallery fixture](../test/Controls.svelte).
 
 ## Optional performance panel
 
