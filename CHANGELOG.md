@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.7.0](https://github.com/devhowyalike/mallware-etc/compare/0.6.0...0.7.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **notifications:** Replace createHint with createNotifications. promptGrace now extends controller reach independently of banner timing.
+
+### Features
+
+* **notifications:** unify proximity and context notifications ([27cec96](https://github.com/devhowyalike/mallware-etc/commit/27cec96ca2a1258eb4db6fe89cf88fb12a5647d7))
+
+
+### Bug Fixes
+
+* **notifications:** defer queued offers until acceptance and view updates finish ([6211df0](https://github.com/devhowyalike/mallware-etc/commit/6211df01e1149347d314ae88dd202cdf6b150390))
+* **notifications:** limit blocking to the conflicting target ([37c448d](https://github.com/devhowyalike/mallware-etc/commit/37c448dff8f9d2dd458c79cbe563ab0d7cd385c7))
+* **svelte:** pause hint timers while dialogs are open ([e1f4f8d](https://github.com/devhowyalike/mallware-etc/commit/e1f4f8d2abb3f0f9685ad5b514b5de0dab479dea))
+
+
+### Code Refactoring
+
+* **notifications:** enforce source kinds and context variants ([ccc779e](https://github.com/devhowyalike/mallware-etc/commit/ccc779ecf2741e9b165f48c2ecbd130d1cb2c0ab))
+
 ## [0.6.0](https://github.com/devhowyalike/mallware-etc/compare/0.5.0...0.6.0) (2026-12-29)
 
 
