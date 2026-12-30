@@ -15,6 +15,13 @@ import {
 export const flight = stairFlight({ steps: 3, tread: 0.35, rise: 0.15 })
 export const mainFloor = defineFloor({ eyeHeight: 1.6, height: (_, z) => flight.stepped(-z) })
 
+const hall = bounds(0, 0, 10, 16)
+export const shopCenters = [-3.25, 3.25]
+export const walls = shopCenters.map((x) => bounds(x, 0, 3.5, 0.3))
+// Keep visitors in front of the bins and shelves beside the opening.
+export const displays = shopCenters.map((x) => bounds(x, 0.36, 2.9, 0.42))
+const obstacles = [...walls, ...displays]
+
 function room(z: number) {
   const position = { x: 0, y: mainFloor.height(0, z), z }
   return () => ({
@@ -63,12 +70,8 @@ export function roomTitle({ name, year }: { name: string; year: Year }) {
 export type Year = (typeof calendar.years)[number]
 export const routes = { welcome: ['atrium'], atrium: ['gallery'], gallery: ['atrium'] } as const
 
-const hall = bounds(0, 0, 10, 16)
-export const walls = [-1, 1].map((side) => bounds(side * 3.25, 0, 3.5, 0.3))
-// Keep visitors in front of the bins and shelves beside the opening.
-export const displays = [-1, 1].map((side) => bounds(side * 3.25, 0.36, 2.9, 0.42))
 export function walkable(x: number, z: number) {
-  return within(x, z, radius, hall) && !blocked(x, z, radius, [...walls, ...displays])
+  return within(x, z, radius, hall) && !blocked(x, z, radius, obstacles)
 }
 
 export const spatial = createSpatial(getBusy, { hall: { years: calendar.years } })

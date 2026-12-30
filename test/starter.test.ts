@@ -3,8 +3,16 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { type TestContext, test } from 'node:test'
 import { gzipSync } from 'node:zlib'
+import type { Page } from 'playwright-core'
 import { build, createServer } from 'vite'
 import { openPage } from './browser.ts'
+
+async function dragView(page: Page, from: number, to: number, y = 320) {
+  await page.mouse.move(from, 320)
+  await page.mouse.down()
+  await page.mouse.move(to, y)
+  await page.mouse.up()
+}
 
 async function buildStarter() {
   const result = await build({
@@ -189,6 +197,23 @@ test('standalone starter shares the mural download and restores the preferred ye
   await page.clock.runFor(64)
   await page.keyboard.up('a')
   assert.notEqual(await canvas.getAttribute('data-draws'), stopped)
+
+  // One drag turns away from both shops. The same instance buffer must
+  // restore all the storefronts when the camera turns back.
+  await page.keyboard.press('1')
+  await page.clock.runFor(48)
+  async function turn(from: number, to: number) {
+    await canvas.evaluate((node) => node.removeAttribute('data-draws'))
+    await dragView(page, from, to)
+    await page.clock.runFor(48)
+    return (await canvas.getAttribute('data-draws'))!
+      .split(',')
+      .slice(1)
+      .map(Number)
+      .sort((a, b) => a - b)
+  }
+  assert.deepEqual(await turn(1000, 173), [2])
+  assert.deepEqual(await turn(173, 1000), [13, 45, 291])
   assert.equal(starter.murals, 1)
   assert.deepEqual(errors, [])
 })
@@ -220,10 +245,7 @@ test('GET BUSY actions guard menus and support keyboard, drag, touch and control
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   await page.clock.runFor(100)
   const before = await draws()
-  await page.mouse.move(400, 320)
-  await page.mouse.down()
-  await page.mouse.move(490, 350)
-  await page.mouse.up()
+  await dragView(page, 400, 490, 350)
   await page.clock.runFor(48)
   const mouse = await draws()
   assert.notEqual(mouse, before)

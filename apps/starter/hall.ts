@@ -2,16 +2,15 @@ import {
   BoxGeometry,
   Color,
   DirectionalLight,
-  Frustum,
   HemisphereLight,
   InstancedMesh,
   Matrix4,
   Scene,
 } from 'three'
-import { flight, walls, type Year } from '@/starter/place.ts'
+import { flight, shopCenters, walls, type Year } from '@/starter/place.ts'
 import { hallMaterial } from '@/starter/shading.ts'
 import { storefronts } from '@/starter/storefronts.ts'
-import { viewFrustum } from '@/three'
+import { cachedFrustum, trimInstanceTail } from '@/three'
 
 export function buildHall() {
   const scene = new Scene()
@@ -58,10 +57,7 @@ export function buildHall() {
     atrium.box(x, 2, 0, right - left, 4, 0.3, cream)
   }
   atrium.box(0, 3.55, 0, 3, 0.9, 0.3, ink)
-  const accents = storefronts(
-    atrium.box,
-    walls.map(([left, , right]) => (left + right) / 2)
-  )
+  const accents = storefronts(atrium.box, shopCenters)
   // The landing is the final tread. Share rise and run with the walking surface.
   const landing = (flight.steps - 1) * flight.tread
   const bottom = -0.2
@@ -80,12 +76,17 @@ export function buildHall() {
   }
   gallery.box(0, 2, -7.95, 5, 2.7, 0.1, cream)
   const mural = batch(45)
-  // The atrium sphere extends well into the gallery. Its box ends at the doorway.
+  // Room spheres overlap at the doorway. Test the tighter boxes first, then
+  // skip trailing storefront instances when the visitor looks away.
   atrium.boxes.computeBoundingBox()
-  const frustum = new Frustum()
+  gallery.boxes.computeBoundingBox()
+  trimInstanceTail(atrium.boxes)
   scene.onBeforeRender = (_, __, camera) => {
-    viewFrustum(camera, frustum, matrix)
+    const frustum = cachedFrustum(camera)
     atrium.boxes.visible = frustum.intersectsBox(atrium.boxes.boundingBox!)
+    gallery.boxes.visible = frustum.intersectsBox(gallery.boxes.boundingBox!)
+    mural.boxes.visible =
+      !!mural.boxes.boundingBox && frustum.intersectsBox(mural.boxes.boundingBox)
   }
   function paint(palette: number[]) {
     for (let i = 0; i < 9; i++)
@@ -100,6 +101,7 @@ export function buildHall() {
           palette[(j + Math.abs(i - 4)) % palette.length]
         )
       }
+    mural.boxes.computeBoundingBox()
     mural.boxes.computeBoundingSphere()
     mural.boxes.instanceMatrix.needsUpdate = true
     if (mural.boxes.instanceColor) mural.boxes.instanceColor.needsUpdate = true
