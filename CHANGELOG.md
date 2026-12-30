@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.11.0](https://github.com/devhowyalike/mallware-etc/compare/0.10.0...0.11.0) (2026-12-30)
+
+
+### Features
+
+* **starter:** add shop stories and controller navigation ([66ac529](https://github.com/devhowyalike/mallware-etc/commit/66ac5293956cb5b605ad7a74dda79363ea41822e))
+* **starter:** remember year choices and announce palette changes ([e4b5952](https://github.com/devhowyalike/mallware-etc/commit/e4b5952dbaef39a926bc92866491a180cdad71da))
+* **starter:** render accessible movement and year controls with Svelte ([e4aee24](https://github.com/devhowyalike/mallware-etc/commit/e4aee243960a2b68dcd44c2cb380e4553eb25d1c))
+* **starter:** switch both rooms between 1975 and 1999 ([b3dcd36](https://github.com/devhowyalike/mallware-etc/commit/b3dcd36224777d8ec0aa0a6ddc42748490763437))
+* **starter:** update Mallware walkthrough APIs in GET BUSY ([08b7f6f](https://github.com/devhowyalike/mallware-etc/commit/08b7f6f03067fdd6206c5ea177d76b2b701a98fd))
+* **walkthrough:** add travel, dialog, audio and rendering controls ([ac30674](https://github.com/devhowyalike/mallware-etc/commit/ac30674fc1634f9e1ac539ceff088bcd602141d3))
+
+
+### Performance Improvements
+
+* **starter:** cull hidden rooms and trim storefront instances ([3361de1](https://github.com/devhowyalike/mallware-etc/commit/3361de13a42b2b8fbdbe6592420c378101279b94))
+
 ## [0.10.0](https://github.com/devhowyalike/mallware-etc/compare/0.9.0...0.10.0) (2026-12-30)
 
 
