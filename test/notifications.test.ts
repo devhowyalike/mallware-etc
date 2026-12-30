@@ -4,7 +4,7 @@ import { createNotifications } from '@/core/notifications.js'
 
 type Item = { kind: 'guide' | 'art' | 'tour'; key: string }
 
-function gallery(t: TestContext) {
+function gallery(t: TestContext, accepted?: () => void) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let locked = false
   let checks = 0
@@ -14,7 +14,10 @@ function gallery(t: TestContext) {
     {
       duration: 6000,
       priority: ['guide', 'art', 'tour'],
-      onAccept: (item) => chosen.push(item),
+      onAccept(item) {
+        chosen.push(item)
+        accepted?.()
+      },
     },
     { read() {}, changed: () => changes++ }
   )
@@ -63,6 +66,42 @@ function gallery(t: TestContext) {
     stats: () => ({ checks, changes }),
   }
 }
+
+test('accept finishes navigation before promoting a held suggestion', (t) => {
+  const { notices, guide, art, keys, key } = gallery(t, () => {
+    notices.suspended = true
+  })
+  art.update('print')
+  t.mock.timers.tick(200)
+  notices.hold(true)
+  guide.update('catalog')
+  t.mock.timers.tick(100)
+  notices.accept()
+  assert.deepEqual(keys(), ['print'])
+  assert.equal(notices.restorableCount, 1)
+  notices.suspended = false
+  assert.equal(key(), 'catalog')
+})
+
+test('a view change drops the old context before recording any queued offer', (t) => {
+  const { art, guide, notices, visit, advance, keys, key, stats } = gallery(t)
+  art.update('print')
+  t.mock.timers.tick(200)
+  visit('vase')
+  advance(20000)
+  const before = stats().changes
+  notices.batch(() => {
+    art.reset()
+    guide.reset()
+    visit('vase', { variant: 'night' })
+  })
+  assert.equal(stats().changes, before + 1)
+  assert.deepEqual(keys(), ['print'])
+  assert.equal(notices.restorableCount, 1)
+  visit('print', { variant: 'night' })
+  advance(8000)
+  assert.equal(key(), undefined)
+})
 
 test('only active exploration counts, unchanged frames do not publish, and lock is checked only when ready', (t) => {
   const { notices, visit, tour, key, advance, lock, stats } = gallery(t)

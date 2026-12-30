@@ -111,8 +111,12 @@ except the seconds returned by the optional controller grace callback.
   dialogs pause reading and exploration. Core renderers can call
   `hold(boolean)` and `pause(boolean)` directly. Use `suspended` during an
   arrival to hide the banner, retire a displayed proximity suggestion and
-  preserve a context offer. Reset individual proximity sources on a view
-  change. Call `reset()` on the manager to end the session.
+  preserve a context offer. For a view change, group proximity resets and
+  the next context update in a synchronous `notices.batch(() => { ... })`.
+  Only the final choice enters history. Acceptance already groups dismissal
+  and `onAccept`. Set suspension or reset departing sources inside that
+  callback before starting asynchronous work. Call `reset()` on the manager
+  to end the session.
 - Opening the history panel with `notices.open = true` marks it read and
   retires the displayed choice. Queued choices wait until it closes. Bind
   the bell to `unread`, render `entries` keyed by item key and attach

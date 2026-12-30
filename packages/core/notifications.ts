@@ -88,7 +88,26 @@ export function createNotifications<N extends Notice>(
     resolve()
   }
 
+  // A transition can change several sources. Only record the final selection.
+  let batching = false
+  let pending = false
+  function batch<R>(update: () => R): R {
+    if (batching) return update()
+    batching = true
+    try {
+      return update()
+    } finally {
+      batching = false
+      if (pending) resolve()
+    }
+  }
+
   function resolve() {
+    if (batching) {
+      pending = true
+      return
+    }
+    pending = false
     const owner = active && sources.get(active.kind)
     // An active context survives a temporary interruption such as a transition.
     if (open || (suspended && !owner?.advance)) retire()
@@ -372,14 +391,17 @@ export function createNotifications<N extends Notice>(
   return {
     source,
     context,
+    batch,
     dismiss,
     restore,
     clear,
     accept() {
       if (!active || suspended) return
       const item = active
-      dismiss()
-      onAccept?.(item)
+      batch(() => {
+        dismiss()
+        onAccept?.(item)
+      })
     },
     advance(ms: number) {
       if (paused || open) return
