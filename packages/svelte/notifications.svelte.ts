@@ -1,11 +1,23 @@
 import { tick, untrack } from 'svelte'
 import { on } from 'svelte/events'
+import { createAnnouncementTimer } from '@/core/announcement-timer.js'
 import {
   createNotifications as manager,
   type Notice,
   type NotificationOptions,
 } from '@/core/notifications.js'
 import { swipeNotification } from '@/svelte/swipe.js'
+
+// Call in an effect keyed by the announcement. Disposal cancels its remaining time.
+export function timeAnnouncement(duration: number, covered: () => boolean, expire: () => void) {
+  const timer = createAnnouncementTimer(duration, expire)
+  const hidden = $derived(covered())
+  $effect(() => {
+    if (hidden) return
+    timer.resume()
+    return timer.pause
+  })
+}
 
 export function createNotifications<N extends Notice>(options: NotificationOptions<N>) {
   let version = $state(0)

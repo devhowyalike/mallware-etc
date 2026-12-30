@@ -1,6 +1,9 @@
+import { createAnnouncementTimer } from '@/core/announcement-timer.js'
+
 export type Notice = { key: string; kind: string }
 export type NotificationOptions<N extends Notice> = {
   duration: number
+  resumeOnClose?: boolean
   priority: readonly N['kind'][]
   onAccept?: (item: N) => void
 }
@@ -44,7 +47,7 @@ type Source<N> = {
 type Observer = { read(): void; changed(): void }
 
 export function createNotifications<N extends Notice>(
-  { duration, priority, onAccept }: NotificationOptions<N>,
+  { duration, priority, onAccept, resumeOnClose = false }: NotificationOptions<N>,
   observer?: Observer
 ) {
   const sources = new Map<string, Source<N>>()
@@ -57,8 +60,16 @@ export function createNotifications<N extends Notice>(
   let paused = false
   let held = false
   let remaining = 0
-  let started = 0
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let timer: ReturnType<typeof createAnnouncementTimer> | undefined
+  let overlayOpen = false
+
+  function covered() {
+    return overlayOpen || open
+  }
+
+  function canShow() {
+    return !suspended && !covered()
+  }
 
   function register(kind: string, source: Source<N>) {
     if (!priority.includes(kind) || sources.has(kind))
@@ -66,25 +77,22 @@ export function createNotifications<N extends Notice>(
     sources.set(kind, source)
   }
 
-  function stop() {
-    if (timer === undefined) return
-    clearTimeout(timer)
-    timer = undefined
-    remaining -= performance.now() - started
-  }
-
   function retire() {
-    stop()
+    timer?.pause()
+    timer = undefined
     current?.retire()
     current = undefined
     active = undefined
     held = false
   }
 
-  function dismiss() {
-    if (!current || suspended) return
+  function dismissCurrent() {
     retire()
     resolve()
+  }
+
+  function dismiss() {
+    if (current && canShow()) dismissCurrent()
   }
 
   // A transition can change several sources. Only record the final selection.
@@ -109,8 +117,8 @@ export function createNotifications<N extends Notice>(
     pending = false
     const owner = active && sources.get(active.kind)
     // An active context survives a temporary interruption such as a transition.
-    if (open || (suspended && !owner?.advance)) retire()
-    else if (!suspended && !held) {
+    if ((open && !resumeOnClose) || (suspended && !owner?.advance)) retire()
+    else if (canShow() && !held) {
       let next: Offer<N> | undefined
       for (const kind of priority) {
         const source = sources.get(kind)
@@ -125,15 +133,13 @@ export function createNotifications<N extends Notice>(
           const item = active
           entries = [item, ...entries.filter((entry) => entry.key !== item.key)]
           unread = true
-          remaining = duration
+          if (sources.get(item.kind)?.advance) remaining = duration
+          else timer = createAnnouncementTimer(duration, dismiss)
         }
       }
     }
-    if (held || paused || suspended) stop()
-    else if (active && !sources.get(active.kind)?.advance && timer === undefined) {
-      started = performance.now()
-      timer = setTimeout(dismiss, remaining)
-    }
+    if (held || paused || !canShow()) timer?.pause()
+    else timer?.resume()
     observer?.changed()
   }
 
@@ -234,7 +240,7 @@ export function createNotifications<N extends Notice>(
       },
       get visible() {
         observer?.read()
-        return !suspended && active?.kind === kind ? (current?.id as T) : undefined
+        return canShow() && active?.kind === kind ? (current?.id as T) : undefined
       },
       get enabled() {
         observer?.read()
@@ -380,7 +386,7 @@ export function createNotifications<N extends Notice>(
         return !!queued || !!slot.ready
       },
       dismiss() {
-        if (slot.ready && slot.ready === current) dismiss()
+        if (!suspended && slot.ready && slot.ready === current) dismissCurrent()
       },
       reset() {
         if (active?.kind === kind) retire()
@@ -398,6 +404,7 @@ export function createNotifications<N extends Notice>(
 
   function clear(item?: N) {
     if (!item) {
+      if (open && active) retire()
       entries = []
       unread = false
       restore()
@@ -405,6 +412,7 @@ export function createNotifications<N extends Notice>(
     }
     const index = entries.indexOf(item)
     if (index >= 0) {
+      if (open && active === item) retire()
       entries = entries.toSpliced(index, 1)
       if (!entries.length) unread = false
       observer?.changed()
@@ -420,7 +428,7 @@ export function createNotifications<N extends Notice>(
     restore,
     clear,
     accept() {
-      if (!active || suspended) return
+      if (!active || !canShow()) return
       const item = active
       batch(() => {
         dismiss()
@@ -428,7 +436,7 @@ export function createNotifications<N extends Notice>(
       })
     },
     advance(ms: number) {
-      if (paused || open) return
+      if (paused || covered()) return
       for (const slot of sources.values()) slot.advance?.(ms)
     },
     hold(value: boolean) {
@@ -448,10 +456,28 @@ export function createNotifications<N extends Notice>(
         slot.retired.clear()
       }
       entries = []
-      unread = open = suspended = false
+      unread = open = overlayOpen = suspended = false
       observer?.changed()
     },
+    // A renderer can keep the interrupted item mounted while input sees no active action.
+    get covered() {
+      observer?.read()
+      return covered()
+    },
+    get overlayOpen() {
+      observer?.read()
+      return overlayOpen
+    },
+    set overlayOpen(value: boolean) {
+      if (value === overlayOpen) return
+      overlayOpen = value
+      resolve()
+    },
     get active() {
+      observer?.read()
+      return canShow() ? active : undefined
+    },
+    get presented() {
       observer?.read()
       return suspended ? undefined : active
     },

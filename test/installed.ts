@@ -76,8 +76,11 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd })
   run(`
     import assert from 'node:assert/strict'
-    import { createNotifications, areaAssets, assetPlan, createCalendar, visitAsset } from 'mallware-etc/core'
+    import { createAnnouncementTimer, createNotifications, areaAssets, assetPlan, createCalendar, visitAsset } from 'mallware-etc/core'
     const panel = createNotifications({duration: 500, priority: []})
+    assert.equal(typeof createAnnouncementTimer, 'function')
+    panel.overlayOpen = true
+    assert.equal(panel.covered, true)
     assert.equal(panel.unread, false)
     assert.deepEqual(areaAssets([], '2000'), {active: [], idle: []})
     assert.equal(typeof assetPlan, 'function')
@@ -113,12 +116,13 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     import { createCalendar, definePlace } from 'mallware-etc/core'
     import { createWalkthrough, firstViewSteps, stagedSection } from 'mallware-etc/three'
     import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
-    import { HistoryDialog, StatsPanel, Joystick, createNotifications, promptGrace } from 'mallware-etc/svelte'
+    import { HistoryDialog, StatsPanel, Joystick, createNotifications, promptGrace, timeAnnouncement } from 'mallware-etc/svelte'
     import { createWalkthroughSession, createNetwork, createAudioLoop, storedPreference, pointerControls, FrameLog, sceneLayout, sceneConstruction, sceneJobs, constructionBudget } from 'mallware-etc/core'
     import { instanceBatch, materialBatches, shaderPair, withShadowMap, rendererStats, ktx2Batch, setupFocus, DestinationSelector, mirrorPasses, solidFaces, traceRender } from 'mallware-etc/three'
     const notices = createNotifications<{kind:'tour' | 'art', key:string}>({
-      priority: ['art','tour'], duration: 500
+      priority: ['art','tour'], duration: 500, resumeOnClose: true
     })
+    timeAnnouncement(1000, () => notices.covered, () => {})
     const art = notices.source<'art','print'>('art', {dwell: 100, describe: key => ({kind:'art',key})})
     const reach = promptGrace(art, () => 1)
     reach.update('print')

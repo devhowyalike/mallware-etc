@@ -1,3 +1,4 @@
+export { createAnnouncementTimer } from '@/core/announcement-timer.js'
 export { createAudioLoop } from '@/core/audio.js'
 export {
   type FrameDisplay,
