@@ -39,45 +39,43 @@ async function controls(t: TestContext, clock = false) {
   return { page, click }
 }
 
-test('hints wait for dwell and switch delays, then honor expiry and cooldown', async (t) => {
+test('banners wait for dwell and switch delays, then retire until restored', async (t) => {
   const { page, click } = await controls(t, true)
-  const hint = page.locator('#hint')
+  const banner = page.locator('#banner')
   const reach = page.locator('#reach')
   await click('Print')
-  assert.equal(await reach.getAttribute('data-pending'), 'print')
   await page.clock.runFor(99)
-  assert.equal(await hint.count(), 0)
+  assert.equal(await banner.count(), 0)
   await page.clock.runFor(1)
-  assert.equal(await hint.innerText(), 'Dismiss print')
+  assert.equal(await banner.innerText(), 'Dismiss print')
   await click('Vase')
   assert.equal(await reach.innerText(), 'vase')
   await page.clock.runFor(49)
-  assert.equal(await hint.innerText(), 'Dismiss print')
+  assert.equal(await banner.innerText(), 'Dismiss print')
   await page.clock.runFor(1)
-  assert.equal(await hint.innerText(), 'Dismiss vase')
+  assert.equal(await banner.innerText(), 'Dismiss vase')
   await page.clock.runFor(500)
-  assert.equal(await hint.count(), 0)
+  assert.equal(await banner.count(), 0)
   await click('Leave')
   await click('Vase')
-  assert.equal(await reach.getAttribute('data-pending'), null)
   await page.clock.runFor(1000)
-  assert.equal(await hint.count(), 0)
-  await click('Leave')
-  await click('Vase')
-  await page.clock.runFor(100)
-  assert.equal(await hint.innerText(), 'Dismiss vase')
+  assert.equal(await banner.count(), 0)
+  await click('Options')
+  await click('Restore')
+  await click('Close')
+  assert.equal(await banner.innerText(), 'Dismiss vase')
   await click('Exit')
   await page.clock.runFor(20)
-  assert.equal(await hint.innerText(), 'Dismiss exit')
+  assert.equal(await banner.innerText(), 'Dismiss exit')
 })
 
-test('looking away cancels a pending hint while controller reach has a bounded grace period', async (t) => {
+test('looking away ends unfinished dwell and grace without canceling a notification', async (t) => {
   const { page, click } = await controls(t, true)
   const reach = page.locator('#reach')
   await click('Print')
   await click('Look away')
   await page.clock.runFor(200)
-  assert.equal(await page.locator('#hint').count(), 0)
+  assert.equal(await page.locator('#banner').count(), 0)
   assert.equal(await reach.innerText(), 'print')
   await click('Look away')
   await page.clock.runFor(50)
@@ -85,17 +83,26 @@ test('looking away cancels a pending hint while controller reach has a bounded g
   await click('Print')
   await page.clock.runFor(100)
   await click('Look away')
-  assert.equal(await page.locator('#hint').count(), 1)
+  assert.equal(await page.locator('#banner').count(), 1)
   await click('Leave')
   assert.equal(await reach.innerText(), '')
-  assert.equal(await page.locator('#hint').count(), 0)
+  await page.clock.runFor(499)
+  assert.equal(await page.locator('#banner').count(), 1)
+  await page.clock.runFor(1)
+  assert.equal(await page.locator('#banner').count(), 0)
 })
 
-test('hover and focus pause reading time and restored hints wait for the dialog to close', async (t) => {
+test('hover and focus pause reading time and restored banners wait for the dialog to close', async (t) => {
   const { page, click } = await controls(t, true)
   await click('Print')
   await page.clock.runFor(200)
-  const button = page.locator('#hint button')
+  const button = page.locator('#banner button')
+  // Opening a dialog mid-read preserves the remaining 400 ms.
+  await page.locator('#options').evaluate((dialog: HTMLDialogElement) => dialog.showModal())
+  await page.clock.fastForward(700)
+  assert.equal(await button.count(), 1)
+  await click('Close')
+  await page.locator('#options').waitFor({ state: 'hidden' })
   await button.hover()
   await page.clock.runFor(600)
   assert.ok(await button.isVisible())
@@ -121,7 +128,7 @@ test('hover and focus pause reading time and restored hints wait for the dialog 
   await page.clock.runFor(600)
   assert.equal(await button.innerText(), 'Dismiss vase')
   // Chrome delivers close in a separate task. Start the clock at that event.
-  await page.locator('dialog').evaluate(
+  await page.locator('#options').evaluate(
     (dialog: HTMLDialogElement) =>
       new Promise<void>((resolve) => {
         dialog.addEventListener('close', () => resolve(), { once: true })
@@ -132,6 +139,115 @@ test('hover and focus pause reading time and restored hints wait for the dialog 
   assert.ok(await button.isVisible())
   await page.clock.runFor(1)
   assert.equal(await button.count(), 0)
+})
+
+test('declarative modal opens pause until the last dialog closes, canceled opens do not pause', async (t) => {
+  const { page, click } = await controls(t, true)
+  const banner = page.locator('#banner')
+  await click('Print')
+  await page.clock.runFor(200)
+  await click('Command')
+  await page.locator('#options[open]').waitFor()
+  await page.clock.runFor(700)
+  assert.equal(await banner.count(), 1)
+  await page.evaluate(() => {
+    const second = document.createElement('dialog')
+    second.id = 'nested'
+    document.body.append(second)
+    second.showModal()
+    document.querySelector<HTMLDialogElement>('#options')!.close()
+  })
+  await page.clock.runFor(700)
+  assert.equal(await banner.count(), 1)
+  await page.evaluate(() => {
+    document.querySelector<HTMLDialogElement>('#nested')!.remove()
+    document
+      .querySelector('#options')!
+      .addEventListener('beforetoggle', (e) => e.preventDefault(), { once: true })
+  })
+  await click('Command')
+  assert.equal(await page.locator('#options[open]').count(), 0)
+  await page.clock.runFor(399)
+  assert.equal(await banner.count(), 1)
+  await page.clock.runFor(1)
+  assert.equal(await banner.count(), 0)
+})
+
+test('touch capture transfers from the nested button to the banner for the whole swipe', async (t) => {
+  const { page, click } = await controls(t, true)
+  const client = await page.context().newCDPSession(page)
+  await click('Print')
+  await page.clock.runFor(100)
+  const row = page.locator('#banner')
+  const button = await row.locator('button').boundingBox()
+  const box = await row.boundingBox()
+  assert.ok(button && box)
+  const x = button.x + button.width / 2
+  const y = button.y + button.height / 2
+  for (const distance of [0.25, 0.6]) {
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    for (let i = 1; i <= 5; i++) {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: x + (box.width * distance * i) / 5, y }],
+      })
+    }
+    await page.clock.runFor(700)
+    await page.waitForFunction(
+      (expected) => {
+        const moved = document.querySelector('#banner')?.getBoundingClientRect()
+        return moved && Math.abs(moved.x - expected) < 2
+      },
+      box.x + box.width * distance,
+      { timeout: 1000 }
+    )
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    if (distance < 0.45) {
+      await row.evaluate((el) =>
+        Promise.all(el.getAnimations().map((a) => a.finished)).then(() => {})
+      )
+      assert.equal((await row.boundingBox())?.x, box.x)
+    }
+  }
+  await row.waitFor({ state: 'detached', timeout: 1000 })
+})
+
+test('a swipe dismisses only its row and clearing a saved choice moves focus', async (t) => {
+  const { page, click } = await controls(t)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await click('Print')
+  const banner = page.locator('#banner')
+  await banner.waitFor()
+  await banner.hover()
+  const swipe = async (selector: string, distance: number) => {
+    const box = await page.locator(selector).boundingBox()
+    assert.ok(box)
+    const x = box.x + box.width * 0.1
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + box.width * distance, y, { steps: 4 })
+    await page.mouse.up()
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    )
+  }
+  await swipe('#banner', 0.25)
+  assert.ok(await banner.isVisible())
+  await swipe('#banner', 0.6)
+  await banner.waitFor({ state: 'detached', timeout: 1000 })
+  await click('Vase')
+  await banner.waitFor()
+  await click('Saved')
+  const rows = page.locator('dialog[open] [data-dismiss]')
+  assert.deepEqual(await rows.allTextContents(), ['Remove vase', 'Remove print'])
+  await swipe('dialog[open] div:first-of-type', 0.65)
+  await page.locator('dialog[open] [data-dismiss]:focus').waitFor({ timeout: 1000 })
+  assert.deepEqual(await rows.allTextContents(), ['Remove print'])
+  await click('Remove print')
+  assert.ok(await page.locator('.close:focus').count())
+  await click('Done')
+  assert.equal(await banner.count(), 0)
 })
 
 test('a bound joystick tracks touch outside its radius and resets on release or cancellation', async (t) => {

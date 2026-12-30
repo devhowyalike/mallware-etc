@@ -76,7 +76,9 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd })
   run(`
     import assert from 'node:assert/strict'
-    import { areaAssets, assetPlan, createCalendar, visitAsset } from 'mallware-etc/core'
+    import { createNotifications, areaAssets, assetPlan, createCalendar, visitAsset } from 'mallware-etc/core'
+    const panel = createNotifications({duration: 500, priority: []})
+    assert.equal(panel.unread, false)
     assert.deepEqual(areaAssets([], '2000'), {active: [], idle: []})
     assert.equal(typeof assetPlan, 'function')
     assert.equal(typeof visitAsset, 'function')
@@ -111,9 +113,25 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     import { createCalendar, definePlace } from 'mallware-etc/core'
     import { createWalkthrough, firstViewSteps, stagedSection } from 'mallware-etc/three'
     import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
-    import { HistoryDialog, StatsPanel, Joystick, createHint, promptGrace } from 'mallware-etc/svelte'
+    import { HistoryDialog, StatsPanel, Joystick, createNotifications, promptGrace } from 'mallware-etc/svelte'
     import { createWalkthroughSession, createNetwork, createAudioLoop, storedPreference, pointerControls, FrameLog, sceneLayout, sceneConstruction, sceneJobs, constructionBudget } from 'mallware-etc/core'
     import { instanceBatch, materialBatches, shaderPair, withShadowMap, rendererStats, ktx2Batch, setupFocus, DestinationSelector, mirrorPasses, solidFaces, traceRender } from 'mallware-etc/three'
+    const notices = createNotifications<{kind:'tour' | 'art', key:string}>({
+      priority: ['art','tour'], duration: 500
+    })
+    const art = notices.source<'art','print'>('art', {dwell: 100, describe: key => ({kind:'art',key})})
+    const reach = promptGrace(art, () => 1)
+    reach.update('print')
+    // @ts-expect-error Only declared targets are in reach.
+    reach.update('unknown')
+    const tour = notices.context<'tour',string,'evening'>('tour', {cooldown: 200, describe: key => ({kind:'tour',key})})
+    tour.visit('room', {variant:'evening', delay:100})
+    // @ts-expect-error A source cannot describe a different kind.
+    notices.source('art', {dwell: 100, describe: key => ({kind:'tour',key})})
+    // @ts-expect-error Context variants are restricted to the configured union.
+    tour.visit('room', {variant:'morning', delay:100})
+    tour.visit()
+    notices.reset()
     declare const controls: ReturnType<typeof pointerControls>
     controls.clearHover()
     const held: boolean = controls.dragging

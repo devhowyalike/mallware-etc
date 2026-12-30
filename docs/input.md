@@ -51,7 +51,7 @@ export function bindLook(
 - `targetAt` receives the latest mouse move once per animation frame during hover. Return a truthy target for a hit and `undefined` for a miss. Style the canvas's `interactive` class or set `hoverClass`. A tap checks the release position immediately.
 - A mouse tap on empty space requests pointer lock when available. Dragging still works if the browser denies the request. While locked, a primary press calls `lockedAction` and mouse movement calls `dismissHint` and `look`.
 - Each captured move updates `look` immediately. Movement beyond the drag threshold also calls `walking`. Set `dragSensitivity` and `lockSensitivity` independently. `inverted()` reverses the vertical delta when true.
-- A pointer lock change clears hover and invokes the app's `reset` callback. The returned `reset()` method clears hover and drag state without calling that callback. Use `clearHover()` to preserve a drag when a target changes and `dispose()` to remove the listeners. See [component cleanup](controls.md#pointer-movement-and-hints).
+- A pointer lock change clears hover and invokes the app's `reset` callback. The returned `reset()` method clears hover and drag state without calling that callback. Use `clearHover()` to preserve a drag when a target changes and `dispose()` to remove the listeners. See [component cleanup](controls.md#pointer-movement).
 
 - `dragging` stays true from a press until that pointer lifts, including while it rests. A second finger cannot end the drag. `releasedAt` is the time the last drag ended on the animation frame clock, or `-Infinity` before the first one.
 

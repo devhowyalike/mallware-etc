@@ -199,7 +199,7 @@ and an optional `assist` predicate. The nearest unblocked box hit wins,
 followed by assisted matches and then [direction matches](spatial-registry.md#view-direction-and-targets).
 Pass the previous selection as `facing` for retention during assisted
 approaches. Query `selector.eligible(id)` after selection to decide whether
-to extend a [prompt](controls.md#pointer-movement-and-hints).
+to extend a [prompt](controls.md#notifications).
 
 For direct interaction, use `pickIntersection` or `pickVisibleMesh` with
 normalized device coordinates. Call `setupFocus(player, camera)` once,

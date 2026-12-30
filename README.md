@@ -13,7 +13,7 @@ The framework owns reusable behavior such as movement, navigation and loading. Y
 - **Keyboard, mouse, touch and gamepad helpers** let you customize how visitors walk and interact. Pointer controls handle drag look, taps, hover and pointer lock.
 - **Background loading** prepares nearby spaces, shares downloads, respects Data Saver and lets an app retry missing artwork on a later visit.
 - **Three.js rendering helpers** support staged previews, adaptive quality, instancing, visibility through doorways and mirror passes.
-- **Optional Svelte controls** provide a floor plan, destination buttons, loading screens, a joystick, contextual hints and a stats panel.
+- **Optional Svelte controls** provide a floor plan, destination buttons, loading screens, a joystick, notifications and a stats panel.
 - **Typed place definitions** catch unknown destinations during development.
 - **Optional year selection** lets visitors explore different versions of a mall, such as its opening day and a later renovation.
 
