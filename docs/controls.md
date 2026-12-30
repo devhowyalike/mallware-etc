@@ -132,6 +132,38 @@ except the seconds returned by the optional controller grace callback.
   without clearing history or changing preferences. Bind the restore
   control to `restorableCount`. See the [gallery fixture](../test/Controls.svelte).
 
+### Interrupting announcements
+
+Set `notices.overlayOpen` while a menu covers banners. Set
+`resumeOnClose: true` in the manager options to give the history panel
+the same behavior. Opening the panel still marks entries read. Both
+surfaces must close before the remaining reading time resumes. Clearing
+an interrupted entry or changing its context can prevent its return.
+While covered, `notices.dismiss()` ignores input. The owning source can
+still dismiss its interrupted banner without removing the history entry.
+
+Use `notices.active` for input. It is empty during coverage. Keep
+`notices.presented` mounted with an inert, visually hidden wrapper while
+`notices.covered` is true. This preserves identity for an in-place fade.
+Attach `notices.banner` only to an active item. New offers wait their turn.
+
+For a separate title, call `timeAnnouncement` from `mallware-etc/svelte`
+inside an effect keyed by the title. The nested effect tracks coverage
+and stops the timer on teardown.
+
+```ts
+$effect(() => {
+  if (!title) return
+  timeAnnouncement(title.duration, () => notices.covered, () => {
+    title = undefined
+  })
+})
+```
+
+Without Svelte, `createAnnouncementTimer(durationMs, expire)` from
+`mallware-etc/core` creates a stopped, one-shot clock. Call `resume()`
+when visible and `pause()` when covered or disposed.
+
 ### Migrating from createHint
 
 This is a breaking change to the Svelte entry point. Replace each

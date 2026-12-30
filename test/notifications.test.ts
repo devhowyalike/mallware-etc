@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { type TestContext, test } from 'node:test'
+import { createAnnouncementTimer } from '@/core/announcement-timer.js'
 import { createNotifications } from '@/core/notifications.js'
 
 type Item = { kind: 'guide' | 'art' | 'tour'; key: string }
 
-function gallery(t: TestContext, accepted?: () => void) {
+function gallery(t: TestContext, accepted?: () => void, resumeOnClose = false) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let locked = false
   let checks = 0
@@ -13,6 +14,7 @@ function gallery(t: TestContext, accepted?: () => void) {
   const notices = createNotifications<Item>(
     {
       duration: 6000,
+      resumeOnClose,
       priority: ['guide', 'art', 'tour'],
       onAccept(item) {
         chosen.push(item)
@@ -405,4 +407,123 @@ test('a ready countdown waiting for cooldown is lost on return to a retired cont
   assert.equal(key(), undefined)
   advance(1)
   assert.equal(key(), 'print-day')
+})
+
+test('an announcement spends only visible time and expires once', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  t.mock.method(performance, 'now', () => Date.now())
+  const expire = t.mock.fn()
+  const timer = createAnnouncementTimer(3000, expire)
+  timer.resume()
+  t.mock.timers.tick(900)
+  timer.resume()
+  t.mock.timers.tick(100)
+  timer.pause()
+  t.mock.timers.tick(5000)
+  timer.pause()
+  timer.resume()
+  t.mock.timers.tick(1999)
+  assert.equal(expire.mock.callCount(), 0)
+  t.mock.timers.tick(1)
+  timer.resume()
+  t.mock.timers.tick(5000)
+  assert.equal(expire.mock.callCount(), 1)
+})
+
+test('overlapping overlays and the panel preserve a banner without a second unread event', (t) => {
+  const { notices, art, chosen, keys, key } = gallery(t, undefined, true)
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  art.update('print')
+  t.mock.timers.tick(200)
+  const item = notices.active
+  now += 2000
+  t.mock.timers.tick(2000)
+  notices.overlayOpen = true
+  assert.equal(notices.unread, true)
+  assert.equal(art.visible, undefined)
+  assert.equal(notices.active, undefined)
+  assert.equal(notices.presented, item)
+  notices.accept()
+  notices.dismiss()
+  assert.deepEqual(chosen, [])
+  notices.open = true
+  notices.overlayOpen = false
+  assert.equal(notices.covered, true)
+  notices.pause(true)
+  notices.open = false
+  t.mock.timers.tick(10000)
+  notices.pause(false)
+  assert.equal(notices.unread, false)
+  assert.equal(notices.active, item)
+  assert.deepEqual(keys(), ['print'])
+  t.mock.timers.tick(3999)
+  assert.equal(key(), 'print')
+  t.mock.timers.tick(1)
+  assert.equal(key(), undefined)
+})
+
+test('only the owning source can dismiss a covered banner', (t) => {
+  const { notices, tour, art, visit, advance, keys } = gallery(t, undefined, true)
+  visit('print')
+  advance(8000)
+  notices.open = true
+  notices.dismiss()
+  assert.equal(notices.presented?.key, 'print-day')
+  tour.dismiss()
+  notices.open = false
+  assert.equal(notices.active, undefined)
+
+  art.update('map')
+  t.mock.timers.tick(200)
+  notices.overlayOpen = true
+  notices.dismiss()
+  assert.equal(notices.presented?.key, 'map')
+  art.dismiss()
+  notices.overlayOpen = false
+  assert.equal(notices.active, undefined)
+  assert.deepEqual(keys(), ['map', 'print-day'])
+})
+
+test('frame-driven offers wait for the overlay and discard obsolete contexts', (t) => {
+  const { notices, tour, visit, advance, key, keys } = gallery(t, undefined, true)
+  visit('print')
+  advance(8000)
+  advance(2000)
+  notices.open = true
+  advance(20000)
+  notices.open = false
+  advance(3999)
+  assert.equal(key(), 'print-day')
+  advance(1)
+  assert.equal(key(), undefined)
+  visit('garden')
+  advance(20000)
+  notices.overlayOpen = true
+  tour.visit()
+  notices.overlayOpen = false
+  assert.equal(key(), undefined)
+  assert.deepEqual(keys(), ['garden-day', 'print-day'])
+})
+
+test('clearing an interrupted item never revives it and waiting items get their full time', (t) => {
+  const { notices, guide, art, key, keys } = gallery(t, undefined, true)
+  art.update('print')
+  t.mock.timers.tick(200)
+  notices.open = true
+  guide.update('map')
+  t.mock.timers.tick(9000)
+  assert.deepEqual(keys(), ['print'])
+  notices.clear(notices.entries[0])
+  notices.open = false
+  assert.deepEqual(keys(), ['map'])
+  assert.equal(notices.unread, true)
+  t.mock.timers.tick(5999)
+  assert.equal(key(), 'map')
+  t.mock.timers.tick(1)
+  assert.equal(key(), undefined)
+  notices.overlayOpen = true
+  notices.reset()
+  assert.equal(notices.covered, false)
+  assert.deepEqual(keys(), [])
 })
