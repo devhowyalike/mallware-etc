@@ -33,8 +33,18 @@ export function facesDirection(
   }
   const { dx, dz } = direction ?? viewDirection(player)
   const across = target.axis === 'x'
-  const distance = (target.at - (across ? x : z)) / (across ? dx : dz)
+  const origin = across ? x : z
+  const normal = across ? dx : dz
+  const distance = (target.at - origin) / normal
   if (!Number.isFinite(distance) || distance <= 0) return false
+  const { through } = target
+  if (through) {
+    const depth = (through.at - origin) / normal
+    if (depth > 0 && depth < distance) {
+      const offset = across ? z + dz * depth : x + dx * depth
+      if (offset < through.span[0] || offset > through.span[1]) return false
+    }
+  }
   const hit = across ? z + dz * distance : x + dx * distance
   return hit >= target.span[0] && hit <= target.span[1]
 }

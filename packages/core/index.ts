@@ -1,6 +1,12 @@
 export { createAnnouncementTimer } from '@/core/announcement-timer.js'
 export { createAudioLoop } from '@/core/audio.js'
 export {
+  type ActionPrompt,
+  type ContextAction,
+  collectActions,
+  contextActions,
+} from '@/core/context-actions.js'
+export {
   type FrameDisplay,
   FrameLog,
   ProgramStats,

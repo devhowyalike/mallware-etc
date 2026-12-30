@@ -25,6 +25,8 @@ export type Facade = {
   axis: 'x' | 'z'
   at: number
   span: readonly [number, number]
+  // An optional parallel opening between the viewer and the target.
+  through?: { at: number; span: readonly [number, number] }
   maxPitch: number
 }
 
