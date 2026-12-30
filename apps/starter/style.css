@@ -113,9 +113,18 @@ button:active {
   outline: 3px solid #49f2e0;
   outline-offset: 2px;
 }
+footer output,
 #shops {
   display: flex;
   justify-content: center;
+}
+#yearNotice {
+  width: max-content;
+  max-width: 90vw;
+  padding: 10px 16px;
+  background: var(--ink);
+  text-align: center;
+  text-wrap: balance;
 }
 #shops button {
   white-space: nowrap;

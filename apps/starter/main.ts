@@ -1,13 +1,16 @@
+import { createAnnouncementTimer, storedPreference } from '@/core'
 import { building } from '@/starter/building.ts'
 import { starterControls } from '@/starter/controls.ts'
 import {
   getBusy,
+  palettes,
   rooms,
   roomTitle,
   routes,
   type Shop,
   shopActions,
   shopIds,
+  type Year,
 } from '@/starter/place.ts'
 import { createDialogs } from '@/svelte'
 import { createWalkthrough } from '@/three'
@@ -15,18 +18,45 @@ import { createWalkthrough } from '@/three'
 const canvas = document.querySelector('canvas')!
 const heading = document.querySelector('h1')!
 const picker = document.querySelector('select')!
+const preference = storedPreference('get-busy.year')
+const saved = preference.read()
+const years = getBusy.calendar.years
+const preferred = years.find((year) => year === saved) ?? years[0]
+picker.value = preferred
+
 const dialog = document.querySelector('dialog')!
-const dialogs = createDialogs<'story'>()
+const dialogs = createDialogs<'story'>({ onclose: syncNotice })
 dialogs.modal(dialog, { id: 'story' })
 
 function setText(node: HTMLElement, text: string) {
   if (node.textContent !== text) node.textContent = text
 }
 
+// Pause the palette description when a shop prompt or History covers it.
+const notice = document.getElementById('yearNotice')!
 let shop: Shop | undefined
+let timer: ReturnType<typeof createAnnouncementTimer> | undefined
+function syncNotice() {
+  if (!timer) return
+  notice.hidden = document.hidden || dialog.open || !!shop
+  if (notice.hidden) timer.pause()
+  else timer.resume()
+}
+document.addEventListener('visibilitychange', syncNotice)
+function describeYear(year: Year) {
+  timer?.pause()
+  notice.textContent = palettes[year].description
+  timer = createAnnouncementTimer(5000, () => {
+    notice.hidden = true
+    timer = undefined
+  })
+  syncNotice()
+}
+
 const tour = createWalkthrough({
   canvas,
   place: building,
+  preferred,
   update(seconds) {
     controls.update(seconds)
   },
@@ -41,8 +71,12 @@ const tour = createWalkthrough({
 })
 for (const { id } of rooms)
   document.getElementById(id)?.addEventListener('click', () => tour.visit(id))
-function changeYear() {
-  void tour.setYear(getBusy.calendar.years[picker.selectedIndex])
+async function changeYear() {
+  const year = years[picker.selectedIndex]
+  if (await tour.setYear(year)) {
+    preference.write(year)
+    describeYear(getBusy.locationYear(tour.state.current, year))
+  } else if (picker.value === year) picker.value = tour.preferred
 }
 // A native select can show a focus ring after a click as well as after a key.
 let pointerPick = false
@@ -61,6 +95,7 @@ function story({ label, history }: { label: string; history: string }) {
   setText(dialog.querySelector('p')!, history)
   controls.reset()
   dialogs.showModal('story')
+  syncNotice()
 }
 function history() {
   story(getBusy.locations[tour.state.current])
@@ -78,6 +113,7 @@ function updateShop() {
   }
   if (next) document.getElementById(next)!.hidden = false
   shop = next
+  syncNotice()
 }
 function inspect() {
   shopActions.activate(shop, story)

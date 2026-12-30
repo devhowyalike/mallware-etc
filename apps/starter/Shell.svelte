@@ -36,6 +36,7 @@
 </header>
 <HistoryDialog title={first.label} caption={name} paragraphs={[first.history]} />
 <footer>
+  <output><span id="yearNotice" hidden></span></output>
   <div id="shops" aria-live="polite">
     {#each shopIds as id (id)}
       <ContextPrompt {id} hidden aria-keyshortcuts="E" prompt={shopActions.prompt(id, undefined)}>
