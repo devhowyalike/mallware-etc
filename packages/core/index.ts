@@ -1,11 +1,13 @@
 export { createAnnouncementTimer } from '@/core/announcement-timer.js'
 export { createAudioLoop } from '@/core/audio.js'
+export { createAudioOutput } from '@/core/audio-output.js'
 export {
   type ActionPrompt,
   type ContextAction,
   collectActions,
   contextActions,
 } from '@/core/context-actions.js'
+export { createTravelCover, nextPaint, showLoadingError } from '@/core/cover.js'
 export {
   type FrameDisplay,
   FrameLog,
@@ -15,6 +17,7 @@ export {
   summarizeFrames,
 } from '@/core/diagnostics.js'
 export { pointerControls } from '@/core/input/controls.js'
+export { createControllerFocus, wrapTab } from '@/core/input/focus.js'
 export { createGamepadReader, pollGamepads, readStick } from '@/core/input/gamepad.js'
 export { modified, movementKeys } from '@/core/input/keyboard.js'
 export { pointerDrag } from '@/core/input/pointer.js'

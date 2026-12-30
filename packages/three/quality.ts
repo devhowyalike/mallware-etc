@@ -70,3 +70,24 @@ export class AdaptiveQuality<Level extends string> {
     return true
   }
 }
+
+// Keep the original chain for upgrades. Only release when the actual level changes.
+export function compressedTextureQuality(map: import('three').CompressedTexture) {
+  const levels = map.mipmaps
+  if (!levels.length) throw new RangeError('Expected at least one mip level')
+  return ({ maxWidth, anisotropy }: { maxWidth: number; anisotropy: number }) => {
+    let index = 0
+    while (index + 1 < levels.length && levels[index].width > maxWidth) index++
+    const { width, height } = levels[index]
+    const resize = map.image.width !== width
+    if (resize) {
+      map.dispose()
+      map.mipmaps = index ? levels.slice(index) : levels
+      map.image = { width, height }
+    }
+    if (resize || map.anisotropy !== anisotropy) {
+      map.anisotropy = anisotropy
+      map.needsUpdate = true
+    }
+  }
+}

@@ -76,7 +76,14 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd })
   run(`
     import assert from 'node:assert/strict'
-    import { createAnnouncementTimer, createNotifications, areaAssets, assetPlan, createCalendar, visitAsset } from 'mallware-etc/core'
+    import {
+      areaAssets, assetPlan, createAnnouncementTimer, createAudioOutput, createCalendar,
+      createControllerFocus, createNotifications, createTravelCover, visitAsset, wrapTab
+    } from 'mallware-etc/core'
+    assert.equal(createAudioOutput({ level: 0.3, fade: 0.1 }).enabled, false)
+    assert.equal(typeof createControllerFocus().controlDialog, 'function')
+    assert.equal(typeof createTravelCover, 'function')
+    assert.equal(typeof wrapTab, 'function')
     const panel = createNotifications({duration: 500, priority: []})
     assert.equal(typeof createAnnouncementTimer, 'function')
     panel.overlayOpen = true
@@ -101,13 +108,20 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     import { shaders } from 'mallware-etc/build'
     assert.equal(await shaders.transform('const s = \`void main() {// test\\n}\`','/src/widget.ts'),'const s = \`void main() {\\n}\`')
     import { PerspectiveCamera, Frustum } from 'three'
-    import { createPageViewport, resizeDrawingBuffer, firstViewSteps, prepareMeshes, stagedSection, stagedView, prepareFirstView, meshUploads, areaPreparation, textureAssets, GraphicsStartupError, viewFrustum } from 'mallware-etc/three'
+    import {
+      GraphicsStartupError, areaPreparation, cachedFrustum, compressedTextureQuality,
+      createPageViewport, firstViewSteps, meshUploads, prepareFirstView, prepareMeshes,
+      resizeDrawingBuffer, stagedSection, stagedView, textureAssets, trimDrawRange,
+      trimInstanceTail, viewFrustum
+    } from 'mallware-etc/three'
     import { GraphicsStartupError as StartupError } from 'mallware-etc/three/graphics-error'
     assert.equal(GraphicsStartupError, StartupError)
-    for (const operation of [createPageViewport, resizeDrawingBuffer, firstViewSteps, prepareMeshes, stagedSection, stagedView, prepareFirstView, meshUploads])
-      assert.equal(typeof operation, 'function')
-    assert.equal(typeof areaPreparation, 'function')
-    assert.equal(typeof textureAssets, 'function')
+    for (const operation of [
+      areaPreparation, compressedTextureQuality, createPageViewport, firstViewSteps,
+      meshUploads, prepareFirstView, prepareMeshes, resizeDrawingBuffer, stagedSection,
+      stagedView, textureAssets, trimDrawRange, trimInstanceTail
+    ]) assert.equal(typeof operation, 'function')
+    assert.ok(cachedFrustum(new PerspectiveCamera()) instanceof Frustum)
     assert.ok(viewFrustum(new PerspectiveCamera()) instanceof Frustum)
   `)
   writeFileSync(
@@ -241,8 +255,9 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     join(cwd, 'entry.js'),
     `
     import { render } from 'svelte/server'
-    import { ContextPrompt, HistoryDialog, Joystick } from 'mallware-etc/svelte'
+    import { ContextPrompt, HistoryDialog, Joystick, createDialogs } from 'mallware-etc/svelte'
     import { contextActions } from 'mallware-etc/core'
+    export const active = createDialogs().activeDialog()
     const actions = contextActions({ book: { label: 'Read', action: { kind: 'dialog', id: 'catalog' }, target: () => true } })
     export const button = render(ContextPrompt, { props: { prompt: actions.prompt('book') } }).body
     export const busy = render(ContextPrompt, { props: { prompt: actions.prompt('book'), disabled: true } }).body
@@ -262,7 +277,8 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     ssr: { noExternal: ['mallware-etc'] },
   })
   try {
-    const { html, joystick, button, busy, hidden } = await server.ssrLoadModule('/entry.js')
+    const { html, joystick, button, busy, hidden, active } = await server.ssrLoadModule('/entry.js')
+    assert.equal(active, undefined)
     assert.match(button, /aria-haspopup="dialog"/)
     assert.match(button, /aria-controls="catalog"/)
     assert.match(button, /Read/)
