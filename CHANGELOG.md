@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0](https://github.com/devhowyalike/mallware-etc/compare/0.8.0...0.9.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **notifications:** Clearing the notification panel now preserves dismissals. Call restore() after clear() or after awaiting clearAndFocus(panel) to allow previously shown banners again.
+
+### Features
+
+* **notifications:** persist notification history across visits ([7712c13](https://github.com/devhowyalike/mallware-etc/commit/7712c130bdd56c86d9a016268e01fb2944eb753f))
+
 ## [0.8.0](https://github.com/devhowyalike/mallware-etc/compare/0.7.0...0.8.0) (2026-12-30)
 
 
