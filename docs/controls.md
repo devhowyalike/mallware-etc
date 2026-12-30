@@ -132,6 +132,20 @@ except the seconds returned by the optional controller grace callback.
   without clearing history or changing preferences. Bind the restore
   control to `restorableCount`. See the [gallery fixture](../test/Controls.svelte).
 
+### Migrating from createHint
+
+This is a breaking change to the Svelte entry point. Replace each
+`createHint` with a proximity source on one shared `createNotifications`
+manager. Supply the reading duration and priority once. Keep dwell, approach
+and switch delays on each source. Attach `notices.banner` to the active
+banner in place of the old per-row timer. Read `notices.active` for display
+and use `notices.restore()` to offer dismissed suggestions again.
+
+`promptGrace` now extends only controller reach. It no longer resets the
+source or passes a leave duration to `update`. Clear grace and reset the
+source explicitly when leaving a view. A qualified suggestion keeps its
+reading time after the target leaves reach.
+
 ## Optional performance panel
 
 Mount `StatsPanel` from `mallware-etc/svelte` with the scene canvas. After
