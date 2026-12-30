@@ -127,10 +127,35 @@ except the seconds returned by the optional controller grace callback.
   and skip any additional exit animation on `[data-swiped]`.
 - Call `notices.clearAndFocus(panel, item)` to remove one entry and focus
   the next dismiss button or the panel's `.close` button. Omitting the
-  item clears history and restores eligibility. The core equivalents are
+  item empties the panel and keeps dismissals. The core equivalents are
   `clear(item)` and `clear()`. Use `restore()` to rearm dismissed targets
   without clearing history or changing preferences. Bind the restore
   control to `restorableCount`. See the [gallery fixture](../test/Controls.svelte).
+
+### Saving notification history
+
+Pass `persistence` to either manager to keep entries, the unread flag and
+dismissals across resets and visits. Spread `storedPreference(key)` from
+`mallware-etc/core` into this option for local storage, or supply synchronous
+`read()` and `write(value)` methods. Provide a `validEntry(value)` type guard
+for JSON data and `validTarget(kind, id)` for proximity IDs and context groups.
+Use a distinct storage key for each experience. For labeled prompts with
+a question, ID and optional variant, use `notificationHistory` and
+`noticeKey` from `mallware-etc/core`. Declare each kind's `ids` registry,
+optional `variants` list or lookup and any shared context `targets`.
+Supply `keyVariants` only if the displayed variant can differ from the
+one used for the saved action.
+
+Call `notices.listen()` once for the lifetime of the app and run its
+returned cleanup on disposal. In Svelte use `onMount(notices.listen)`.
+The local storage adapter listens for changes from other tabs. Custom
+adapters may provide `listen(changed)` and return an unsubscribe function.
+A paused modal delays new banners, including restored ones, until it closes.
+
+Showing a banner records it immediately, even if the visitor closes the page
+before dismissal. Timers, pending offers and proximity start fresh. Removing one row or
+clearing the panel keeps shown targets dismissed. Restore allows future
+banners and leaves the current list intact. Without persistence, reset clears history as before.
 
 ### Interrupting announcements
 
