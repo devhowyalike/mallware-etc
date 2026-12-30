@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/devhowyalike/mallware-etc/compare/0.7.0...0.8.0) (2026-12-30)
+
+
+### Features
+
+* **notifications:** pause announcements while overlays cover them ([d5161cc](https://github.com/devhowyalike/mallware-etc/commit/d5161ccd29ca88772ebd717ff0975a7bfbaae620))
+
 ## [0.7.0](https://github.com/devhowyalike/mallware-etc/compare/0.6.0...0.7.0) (2026-12-30)
 
 
