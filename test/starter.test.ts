@@ -44,11 +44,11 @@ async function buildStarter() {
 let buildOnce: ReturnType<typeof buildStarter> | undefined
 async function openStarter(
   t: TestContext,
-  { javaScriptEnabled = true, saveData = false, failFirst = false } = {}
+  { javaScriptEnabled = true, hasTouch = true, saveData = false, failFirst = false } = {}
 ) {
   buildOnce ??= buildStarter()
   const output = await buildOnce
-  const page = await openPage(t, { hasTouch: true, javaScriptEnabled })
+  const page = await openPage(t, { hasTouch, javaScriptEnabled })
   if (saveData)
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
@@ -109,22 +109,48 @@ async function openStarter(
 
 test('GET BUSY renders its location controls and initial history before JavaScript runs', async (t) => {
   const { page, errors } = await openStarter(t, { javaScriptEnabled: false })
+  const session = await page.context().newCDPSession(page)
+  const { nodes } = await session.send('Accessibility.getFullAXTree')
+  await session.detach()
+  const scene = nodes.find((node) => node.role?.value === 'Canvas')
+  assert.equal(scene?.name?.value, 'GET BUSY')
+  assert.match(scene?.description?.value, /on-screen arrows.*Swipe.*WASD.*Drag/)
+  assert.ok(await page.locator('#touchHelp').isVisible())
+  assert.ok(await page.locator('#keyboardHelp').isHidden())
   const buttons = page.getByRole('navigation', { name: 'Visit' }).getByRole('button')
   assert.deepEqual(await buttons.allTextContents(), ['Atrium', 'Gallery'])
   assert.equal(await buttons.first().getAttribute('aria-current'), 'location')
   assert.equal(await buttons.last().getAttribute('aria-current'), null)
   assert.equal(await buttons.first().getAttribute('aria-keyshortcuts'), '1')
   assert.equal(await buttons.last().getAttribute('aria-keyshortcuts'), '2')
-  assert.deepEqual(await page.getByLabel('Preferred year').locator('option').allTextContents(), [
-    '1975',
-    '1999',
-  ])
+  const picker = page.getByRole('combobox', { name: 'Preferred year' })
+  assert.deepEqual(await picker.locator('option').allTextContents(), ['1975', '1999'])
+  const arrow = page.locator('.preferences svg')
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    const field = (await picker.boundingBox())!
+    const icon = (await arrow.boundingBox())!
+    assert.equal(icon.y + icon.height / 2, field.y + field.height / 2)
+    assert.ok(field.x + field.width - (icon.x + icon.width) >= 8)
+    assert.ok(
+      await picker.evaluate(
+        (select, { x, y, width, height }) =>
+          document.elementFromPoint(x + width / 2, y + height / 2) === select,
+        icon
+      )
+    )
+  }
+  await page.emulateMedia({ forcedColors: 'active' })
+  assert.ok(await arrow.isHidden())
+  assert.equal(await picker.evaluate((select) => getComputedStyle(select).appearance), 'auto')
+  const movement = page.getByRole('group', { name: 'Movement' })
+  assert.equal(await movement.locator('button[aria-label][data-code]').count(), 4)
   assert.equal(await page.locator('dialog h2').textContent(), 'Atrium')
   assert.deepEqual(errors, [])
 })
 
 test('GET BUSY writes the drawing buffer once per viewport change', async (t) => {
-  const { page, errors } = await openStarter(t)
+  const { page, errors } = await openStarter(t, { hasTouch: false })
   const canvas = page.locator('canvas')
   await page.waitForFunction(() => document.querySelector('canvas')?.dataset.draws)
   let writes = 0
@@ -138,6 +164,8 @@ test('GET BUSY writes the drawing buffer once per viewport change', async (t) =>
         return canvas.width === width && canvas.height === height
       }, size)
     }
+    assert.ok(await page.locator('#keyboardHelp').isVisible())
+    assert.ok(await page.locator('#touchHelp').isHidden())
     const count = await canvas.evaluate(async (node) => {
       // Let the first observation run, even when it repeats the initial dimensions.
       await new Promise(requestAnimationFrame)
@@ -164,8 +192,10 @@ test('GET BUSY shares the mural download and keeps the same year on both sides o
   await page.getByText('Atrium · 1975').waitFor()
   await page.keyboard.up('s')
   assert.equal(await page.locator('nav [aria-current="location"]').textContent(), 'Atrium')
+  await page.locator('select').click()
   await page.selectOption('select', '1999')
   await page.getByText('Atrium · 1999').waitFor()
+  assert.ok(await page.locator('canvas:focus').count())
   await page.locator('canvas').evaluate((canvas) => canvas.removeAttribute('data-draws'))
   await page.locator('#gallery').click()
   await page.getByText('Gallery · 1999').waitFor()
@@ -226,7 +256,13 @@ test('GET BUSY actions guard menus and support keyboard, drag, touch and control
   await picker.focus()
   await page.keyboard.press('y')
   assert.equal(await picker.inputValue(), '1975')
-  await canvas.focus()
+  await picker.selectOption('1999')
+  await page.getByText('Atrium · 1999').waitFor()
+  await page.keyboard.press('ArrowUp')
+  assert.ok(await page.locator('select:focus').count())
+  await picker.selectOption('1975')
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('canvas:focus').count())
   await page.keyboard.press('2')
   await page.getByText('Gallery · 1975').waitFor()
   assert.equal(await picker.inputValue(), '1975')
@@ -244,6 +280,17 @@ test('GET BUSY actions guard menus and support keyboard, drag, touch and control
   const draws = () => canvas.getAttribute('data-draws')
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   await page.clock.runFor(100)
+  for (const [code, action] of [
+    ['KeyW', 'Enter'],
+    ['KeyS', 'Space'],
+    ['KeyA', 'Enter'],
+    ['KeyD', 'Space'],
+  ]) {
+    const previous = await draws()
+    await page.locator(`[data-code="${code}"]`).press(action)
+    await page.clock.runFor(48)
+    assert.notEqual(await draws(), previous)
+  }
   const before = await draws()
   await dragView(page, 400, 490, 350)
   await page.clock.runFor(48)

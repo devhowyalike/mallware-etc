@@ -30,7 +30,11 @@ export function starterControls(
   }
   window.addEventListener('blur', reset)
   window.addEventListener('keydown', (e) => {
-    if (modified(e) || e.target instanceof HTMLSelectElement) return
+    if (e.defaultPrevented || modified(e)) return
+    if (e.target instanceof HTMLSelectElement) {
+      if (e.key === 'Escape') canvas.focus()
+      return
+    }
     if (dialog.open) {
       if (e.code === 'KeyI' && !e.repeat) dialog.close()
       return
@@ -57,6 +61,13 @@ export function starterControls(
       button.onpointercancel =
       button.onlostpointercapture =
         (e) => keys.release(e.pointerId)
+    // Keyboard and assistive clicks have no pointer press to hold.
+    button.onclick = (e) => {
+      if (e.detail || loading() || dialog.open) return
+      keys.press(code, false, 'step')
+      walk(0.1)
+      keys.release('step')
+    }
   }
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || !drag.start(e)) return
@@ -103,6 +114,9 @@ export function starterControls(
     if (pad?.pressed('year')) return cycle()
     if (pad?.pressed('visit')) return nextRoom()
     if (!keys.active && !pad?.active) return
+    walk(dt, pad)
+  }
+  function walk(dt: number, pad?: ReturnType<typeof poll>) {
     const forward = keys.forward - (pad?.move.y ?? 0)
     const turn = keys.turn + (pad?.move.x ?? 0) + (pad?.look.x ?? 0)
     view.advance(forward * dt * 3, -turn * dt * 2, (pad?.look.y ?? 0) * dt * 1.4)

@@ -28,9 +28,20 @@ const tour = createWalkthrough({
 })
 for (const { id } of rooms)
   document.getElementById(id)?.addEventListener('click', () => tour.visit(id))
-picker.onchange = () => {
-  canvas.focus()
+function changeYear() {
   void tour.setYear(getBusy.calendar.years[picker.selectedIndex])
+}
+// A native select can show a focus ring after a click as well as after a key.
+let pointerPick = false
+picker.onpointerdown = () => {
+  pointerPick = true
+}
+picker.onkeydown = picker.onblur = () => {
+  pointerPick = false
+}
+picker.onchange = () => {
+  if (pointerPick) canvas.focus()
+  void changeYear()
 }
 function history() {
   const site = getBusy.locations[tour.state.current]
@@ -45,8 +56,9 @@ const controls = starterControls(canvas, tour, {
   history,
   visit: tour.visit,
   cycle() {
+    canvas.focus()
     picker.selectedIndex = (picker.selectedIndex + 1) % picker.length
-    picker.dispatchEvent(new Event('change', { bubbles: true }))
+    void changeYear()
   },
   nextRoom: () => tour.visit(routes[tour.state.current][0]),
   loading: () => tour.state.loading,
