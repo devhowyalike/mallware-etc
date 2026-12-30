@@ -1,3 +1,4 @@
+export { default as ContextPrompt } from '@/svelte/ContextPrompt.svelte'
 export { default as Destinations } from '@/svelte/Destinations.svelte'
 export { default as FloorPlan } from '@/svelte/FloorPlan.svelte'
 export { default as History } from '@/svelte/History.svelte'

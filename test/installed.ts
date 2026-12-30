@@ -113,7 +113,15 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
   writeFileSync(
     join(cwd, 'app.ts'),
     `
-    import { createCalendar, definePlace } from 'mallware-etc/core'
+    import { collectActions, createCalendar, definePlace } from 'mallware-etc/core'
+    type Room = { actions?: { catalog: { label: string } } }
+    const room: Room = { actions: { catalog: { label: 'Browse' } } }
+    const entries = collectActions({ room })
+    const catalog: string | undefined = entries.catalog?.label
+    // @ts-expect-error An optional record can be absent at runtime.
+    entries.catalog.label
+    // @ts-expect-error Optional action records retain their literal keys.
+    entries.unknown
     import { createWalkthrough, firstViewSteps, stagedSection } from 'mallware-etc/three'
     import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
     import { HistoryDialog, StatsPanel, Joystick, createNotifications, promptGrace, timeAnnouncement } from 'mallware-etc/svelte'
@@ -202,7 +210,8 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     }
   }
 
-  const examples = Array.from(readme.matchAll(/```ts\n([\s\S]*?)\n```/g), ([, source], i) => {
+  const guides = [readme, readFileSync('docs/contextual-actions.md', 'utf8')].join('\n')
+  const examples = Array.from(guides.matchAll(/```ts\n([\s\S]*?)\n```/g), ([, source], i) => {
     const file = `example-${i}.ts`
     writeFileSync(join(cwd, file), source)
     return file
@@ -232,7 +241,12 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     join(cwd, 'entry.js'),
     `
     import { render } from 'svelte/server'
-    import { HistoryDialog, Joystick } from 'mallware-etc/svelte'
+    import { ContextPrompt, HistoryDialog, Joystick } from 'mallware-etc/svelte'
+    import { contextActions } from 'mallware-etc/core'
+    const actions = contextActions({ book: { label: 'Read', action: { kind: 'dialog', id: 'catalog' }, target: () => true } })
+    export const button = render(ContextPrompt, { props: { prompt: actions.prompt('book') } }).body
+    export const busy = render(ContextPrompt, { props: { prompt: actions.prompt('book'), disabled: true } }).body
+    export const hidden = render(ContextPrompt, { props: {} }).body
     export const joystick = render(Joystick, {
       props: { label: 'Move through gallery', stick: { x: 0, y: 0, pointer: null } }
     }).body
@@ -248,7 +262,14 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     ssr: { noExternal: ['mallware-etc'] },
   })
   try {
-    const { html, joystick } = await server.ssrLoadModule('/entry.js')
+    const { html, joystick, button, busy, hidden } = await server.ssrLoadModule('/entry.js')
+    assert.match(button, /aria-haspopup="dialog"/)
+    assert.match(button, /aria-controls="catalog"/)
+    assert.match(button, /Read/)
+    assert.doesNotMatch(button, /disabled/)
+    assert.match(busy, /disabled/)
+    assert.match(hidden, /disabled/)
+    assert.doesNotMatch(hidden, /aria-haspopup|aria-controls/)
     assert.match(joystick, /aria-label="Move through gallery"/)
     assert.match(html, /<h2[^>]*>Hall<\/h2>/)
     assert.match(html, /<p>Welcome<\/p>/)
