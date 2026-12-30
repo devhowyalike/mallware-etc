@@ -98,7 +98,13 @@ export function createHint<T extends string>({
       remaining -= performance.now() - started
     }
     function resume() {
-      if (timeout !== undefined || hovered || row.contains(document.activeElement)) return
+      if (
+        timeout !== undefined ||
+        hovered ||
+        row.contains(document.activeElement) ||
+        activeDialog?.()
+      )
+        return
       started = performance.now()
       timeout = window.setTimeout(() => {
         expiredUntil.set(id, performance.now() + timing.cooldown)
@@ -118,11 +124,30 @@ export function createHint<T extends string>({
       on(row, 'focusin', pause),
       on(row, 'focusout', resume),
     ]
-    // A restored hint gets its full reading time after Options closes.
-    const dialog = activeDialog?.()
-    if (dialog) cleanup.push(on(dialog, 'close', resume, { once: true }))
-    else resume()
+    // Native toggle and close events can arrive a task after the timer fires.
+    // Check after showModal/close changes the open state, including canceled opens.
+    let disposed = false
+    if (activeDialog) {
+      const syncDialog = () => {
+        if (disposed) return
+        if (activeDialog()) pause()
+        else resume()
+      }
+      cleanup.push(
+        on(
+          document,
+          'beforetoggle',
+          (event) => {
+            if (event.target instanceof HTMLDialogElement) queueMicrotask(syncDialog)
+          },
+          { capture: true }
+        ),
+        on(document, 'close', syncDialog, { capture: true })
+      )
+    }
+    resume()
     return () => {
+      disposed = true
       pause()
       for (const remove of cleanup) remove()
     }

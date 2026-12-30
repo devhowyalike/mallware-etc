@@ -96,6 +96,12 @@ test('hover and focus pause reading time and restored hints wait for the dialog 
   await click('Print')
   await page.clock.runFor(200)
   const button = page.locator('#hint button')
+  // Opening a dialog mid-read preserves the remaining 400 ms.
+  await page.locator('dialog').evaluate((dialog: HTMLDialogElement) => dialog.showModal())
+  await page.clock.fastForward(700)
+  assert.equal(await button.count(), 1)
+  await click('Close')
+  await page.locator('dialog').waitFor({ state: 'hidden' })
   await button.hover()
   await page.clock.runFor(600)
   assert.ok(await button.isVisible())
