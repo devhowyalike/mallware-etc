@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { type TestContext, test } from 'node:test'
 import { createAnnouncementTimer } from '@/core/announcement-timer.js'
+import { noticeKey, notificationHistory, type PromptNotice } from '@/core/notification-history.js'
 import { createNotifications } from '@/core/notifications.js'
 
 type Item = { kind: 'guide' | 'art' | 'tour'; key: string }
@@ -319,8 +320,10 @@ test('saved choices clear independently, restore respects preferences and reset 
   notices.open = true
   notices.clear()
   assert.deepEqual(keys(), [])
-  assert.equal(notices.restorableCount, 0)
+  assert.equal(notices.restorableCount, 1)
   notices.open = false
+  assert.equal(key(), undefined)
+  notices.restore()
   assert.equal(key(), 'urn')
   guide.update('audio')
   notices.reset()
@@ -526,4 +529,283 @@ test('clearing an interrupted item never revives it and waiting items get their 
   notices.reset()
   assert.equal(notices.covered, false)
   assert.deepEqual(keys(), [])
+})
+
+test('persistent history saves exposures once and resumes only durable state', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let data = '{'
+  let writes = 0
+  function start() {
+    const notices = createNotifications<Item>({
+      duration: 1000,
+      priority: ['guide', 'tour'],
+      persistence: {
+        read: () => data,
+        write(value) {
+          writes++
+          data = value
+        },
+        validEntry: (item): item is Item =>
+          !!item && typeof item === 'object' && 'key' in item && item.key === 'east',
+        validTarget: (kind, id) => id === (kind === 'guide' ? 'east' : 'floor'),
+      },
+    })
+    const guide = notices.source('guide', {
+      dwell: 10,
+      describe: (key) => ({ kind: 'guide', key }),
+    })
+    const tour = notices.context('tour', {
+      cooldown: 500,
+      describe: (key) => ({ kind: 'tour', key }),
+    })
+    tour.visit('studio', { variant: 'day', context: 'floor', delay: 100 })
+    return { notices, guide, tour }
+  }
+  const { notices, guide } = start()
+  notices.advance(100)
+  notices.dismiss()
+  guide.update('east')
+  t.mock.timers.tick(10)
+  notices.hold(true)
+  notices.hold(false)
+  for (let i = 0; i < 1000; i++) notices.advance(16)
+  assert.equal(writes, 2)
+  const next = start()
+  next.notices.reset()
+  assert.ok(!next.notices.presented)
+  assert.equal(next.notices.unread, true)
+  assert.deepEqual(
+    next.notices.entries.map((item) => item.key),
+    ['east']
+  )
+  assert.equal(next.notices.restorableCount, 2)
+  next.guide.update('east')
+  t.mock.timers.tick(20)
+  assert.ok(!next.notices.presented)
+  next.notices.open = true
+  assert.equal(start().notices.unread, false)
+  next.notices.clear(next.notices.entries[0])
+  assert.equal(start().notices.entries.length, 0)
+  assert.equal(start().tour.pending, false)
+  next.notices.restore()
+  assert.equal(start().tour.pending, true)
+  next.notices.open = false
+  assert.equal(next.notices.active?.key, 'east')
+  next.notices.open = true
+  next.notices.clear()
+  assert.equal(start().notices.restorableCount, 1)
+  assert.equal(start().notices.entries.length, 0)
+  next.notices.restore()
+  assert.equal(start().notices.restorableCount, 0)
+})
+
+test('blocked storage keeps dismissals and read state in memory', () => {
+  const notices = createNotifications<Item>({
+    priority: ['tour'],
+    duration: 1000,
+    persistence: {
+      read() {
+        throw new Error('blocked')
+      },
+      write() {
+        throw new Error('read only')
+      },
+      validEntry: (_): _ is Item => false,
+      validTarget: () => false,
+    },
+  })
+  const tour = notices.context('tour', {
+    cooldown: 10,
+    describe: (key) => ({ kind: 'tour', key }),
+  })
+  tour.visit('studio', { variant: 'day', delay: 100 })
+  notices.advance(100)
+  notices.open = true
+  notices.reset()
+  assert.equal(notices.unread, false)
+  assert.equal(notices.entries[0]?.key, 'studio')
+  assert.equal(notices.restorableCount, 1)
+})
+
+function sharedGallery(t: TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let raw: string | null = null
+  const listeners = new Set<() => void>()
+  function start() {
+    const notices = createNotifications<Item>({
+      duration: 1000,
+      priority: ['guide', 'tour'],
+      resumeOnClose: true,
+      persistence: {
+        validEntry: (item): item is Item => !!item && typeof item === 'object' && 'key' in item,
+        validTarget: () => true,
+        read: () => raw,
+        write(value) {
+          raw = value
+        },
+        listen(fn) {
+          listeners.add(fn)
+          return () => listeners.delete(fn)
+        },
+      },
+    })
+    const guide = notices.source('guide', {
+      dwell: 10,
+      describe: (key) => ({ kind: 'guide', key }),
+    })
+    function tour() {
+      const source = notices.context('tour', {
+        cooldown: 50,
+        describe: (key) => ({ kind: 'tour', key }),
+      })
+      source.visit('studio', { variant: 'day', delay: 10 })
+      return source
+    }
+    return { notices, guide, tour }
+  }
+  return {
+    start,
+    notify: () => {
+      for (const fn of listeners) fn()
+    },
+  }
+}
+
+test('Restore in a modal waits for visibility, including dwell and interrupted offers', (t) => {
+  const { start } = sharedGallery(t)
+  const { notices, guide } = start()
+  notices.pause(true)
+  guide.update('east')
+  t.mock.timers.tick(10)
+  assert.equal(notices.entries.length, 0)
+  notices.pause(false)
+  assert.equal(start().notices.restorableCount, 1)
+  notices.pause(true)
+  notices.restore()
+  assert.equal(start().notices.restorableCount, 0)
+  notices.pause(false)
+  assert.equal(start().notices.restorableCount, 1)
+  notices.dismiss()
+  notices.pause(true)
+  notices.restore()
+  assert.equal(notices.active, undefined)
+  assert.equal(start().notices.restorableCount, 0)
+  notices.pause(false)
+  assert.equal(start().notices.restorableCount, 1)
+})
+
+test('unregistered sources survive writes and participate in Restore', (t) => {
+  const { start } = sharedGallery(t)
+  const first = start()
+  first.tour()
+  first.notices.advance(10)
+  const next = start()
+  next.guide.dismiss('east')
+  assert.equal(start().tour().pending, false)
+  next.notices.restore()
+  assert.equal(next.tour().pending, true)
+  assert.equal(start().tour().pending, true)
+})
+
+test('other tabs share rows, read status and dismissals without reviving cleared choices', (t) => {
+  const { start, notify } = sharedGallery(t)
+  const a = start()
+  const b = start()
+  const stop = a.notices.listen()
+  b.notices.listen()
+  b.guide.update('east')
+  a.guide.dismiss('east')
+  notify()
+  t.mock.timers.tick(10)
+  assert.equal(b.notices.entries.length, 0)
+  b.guide.update('west')
+  t.mock.timers.tick(10)
+  notify()
+  assert.equal(a.notices.unread, true)
+  a.notices.open = true
+  notify()
+  assert.equal(b.notices.unread, false)
+  assert.equal(start().notices.restorableCount, 2)
+  b.notices.open = true
+  b.notices.clear(b.notices.entries[0])
+  assert.equal(b.notices.presented, undefined)
+  notify()
+  a.notices.clear()
+  notify()
+  assert.equal(b.notices.presented, undefined)
+  b.guide.dismiss('south')
+  notify()
+  assert.equal(start().notices.entries.length, 0)
+  assert.equal(a.notices.restorableCount, 3)
+  stop?.()
+  b.notices.restore()
+  notify()
+  assert.equal(a.notices.restorableCount, 3)
+})
+
+test('prompt history validates registry IDs, variants, context groups and display keys', () => {
+  type Prompt = PromptNotice &
+    ({ kind: 'guide'; id: 'audio' } | { kind: 'tour'; id: 'studio'; variant: 'day' | 'night' })
+  const rules = notificationHistory<Prompt>('gallery', {
+    guide: { ids: { audio: {} } },
+    tour: {
+      ids: { studio: {} },
+      variants: () => ['day', 'night'],
+      keyVariants: ['day'],
+      targets: ['east'],
+    },
+  })
+  const item = {
+    kind: 'tour',
+    id: 'studio',
+    variant: 'night',
+    key: noticeKey('tour', 'studio', 'day'),
+    label: 'Tour',
+    question: 'Visit?',
+  }
+  assert.ok(rules.validEntry(item))
+  for (const value of [
+    null,
+    {},
+    { ...item, id: 'constructor' },
+    { ...item, key: 'bad' },
+    { ...item, variant: 'noon' },
+    { ...item, description: 1 },
+  ])
+    assert.equal(rules.validEntry(value), false)
+  assert.equal(rules.validTarget('guide', 'audio'), true)
+  assert.equal(rules.validTarget('tour', 'studio'), false)
+  assert.equal(rules.validTarget('tour', 'east'), true)
+})
+
+test('removing one row or all rows keeps proximity and shared invitations quiet until Restore', (t) => {
+  const { start } = sharedGallery(t)
+  const { notices, guide, tour } = start()
+  const invitation = tour()
+  invitation.visit('studio', { context: 'floor', variant: 'day', delay: 10 })
+  notices.advance(10)
+  notices.dismiss()
+  guide.update('east')
+  t.mock.timers.tick(10)
+  notices.open = true
+  notices.clear(notices.entries[0])
+  assert.equal(start().notices.restorableCount, 2)
+  notices.clear()
+  notices.reset()
+  const next = start()
+  next.tour().visit('annex', { context: 'floor', variant: 'day', delay: 10 })
+  next.guide.update('east')
+  t.mock.timers.tick(10)
+  next.notices.advance(100)
+  assert.deepEqual(next.notices.entries, [])
+  assert.equal(next.notices.restorableCount, 2)
+  next.notices.open = true
+  next.notices.restore()
+  assert.equal(start().notices.restorableCount, 0)
+  assert.deepEqual(next.notices.entries, [])
+  next.notices.open = false
+  assert.equal(next.notices.active?.key, 'east')
+  next.notices.dismiss()
+  next.notices.advance(10)
+  assert.equal(next.notices.active?.key, 'annex')
 })

@@ -34,6 +34,7 @@ export {
   type Walkable,
   within,
 } from '@/core/movement.js'
+export { noticeKey, notificationHistory, type PromptNotice } from '@/core/notification-history.js'
 export { createNotifications, type Notice, type NotificationOptions } from '@/core/notifications.js'
 export { createCalendar, definePlace, type Place, type Years } from '@/core/place.js'
 export { storedPreference } from '@/core/preferences.js'

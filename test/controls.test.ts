@@ -126,7 +126,7 @@ test('hover and focus pause reading time and restored banners wait for the dialo
   await click('Options')
   await click('Restore')
   await page.clock.runFor(600)
-  assert.equal(await button.innerText(), 'Dismiss vase')
+  assert.equal(await button.count(), 0)
   // Chrome delivers close in a separate task. Start the clock at that event.
   await page.locator('#options').evaluate(
     (dialog: HTMLDialogElement) =>
@@ -135,6 +135,7 @@ test('hover and focus pause reading time and restored banners wait for the dialo
         dialog.close()
       })
   )
+  assert.equal(await button.innerText(), 'Dismiss vase')
   await page.clock.runFor(499)
   assert.ok(await button.isVisible())
   await page.clock.runFor(1)
