@@ -345,14 +345,38 @@ test('a held banner survives a stale replacement and an incomplete new dwell', (
   assert.equal(notices.restorableCount, 1)
 })
 
+test('blocking one target never retires a different active suggestion', (t) => {
+  const { art, key, notices } = gallery(t)
+  art.update('print')
+  t.mock.timers.tick(200)
+  art.blocked = 'exit'
+  art.update('exit')
+  t.mock.timers.tick(350)
+  assert.equal(key(), 'print')
+  art.update('print')
+  art.blocked = undefined
+  assert.equal(key(), 'print')
+  assert.equal(notices.restorableCount, 0)
+})
+
+test('a blocked target that left reach cannot appear when the conflict ends', (t) => {
+  const { art, keys } = gallery(t)
+  art.blocked = 'exit'
+  art.update('exit')
+  t.mock.timers.tick(200)
+  art.update()
+  art.blocked = undefined
+  assert.deepEqual(keys(), [])
+})
+
 test('a temporarily blocked source retains reach, and a view reset drops queued work', (t) => {
   const { art, key, notices } = gallery(t)
-  art.blocked = true
+  art.blocked = 'urn'
   art.update('urn')
   t.mock.timers.tick(200)
   assert.equal(art.target, 'urn')
   assert.equal(key(), undefined)
-  art.blocked = false
+  art.blocked = undefined
   assert.equal(key(), 'urn')
   notices.suspended = true
   art.update('vase')

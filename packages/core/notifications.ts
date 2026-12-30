@@ -33,7 +33,6 @@ type Offer<N> = {
   retire(): void
 }
 type Source<N> = {
-  blocked?: boolean
   ready?: Offer<N>
   advance?(ms: number): void
   reset(): void
@@ -115,7 +114,6 @@ export function createNotifications<N extends Notice>(
       let next: Offer<N> | undefined
       for (const kind of priority) {
         const source = sources.get(kind)
-        if (source?.blocked) continue
         next = source?.ready
         if (next) break
       }
@@ -142,15 +140,15 @@ export function createNotifications<N extends Notice>(
   function source<T extends string>(kind: N['kind'], config: Proximity<T, N>) {
     let target: T | undefined
     let enabled = true
+    let blocked: T | undefined
+    let waiting: T | undefined
     let delay: ReturnType<typeof setTimeout> | undefined
     const retired = new Set<string>()
     const slot: Source<N> = {
       retired,
       reset() {
-        clearTimeout(delay)
-        delay = undefined
-        target = undefined
-        slot.ready = undefined
+        cancel()
+        target = blocked = undefined
       },
       restore() {
         if (target && retired.has(target) && enabled) settle(target)
@@ -159,9 +157,19 @@ export function createNotifications<N extends Notice>(
     }
     register(kind, slot)
 
+    function cancel() {
+      clearTimeout(delay)
+      delay = waiting = slot.ready = undefined
+    }
+
     function settle(id: T) {
       clearTimeout(delay)
       delay = undefined
+      // A conflicting control owns this target, not the previous banner.
+      if (id === blocked) {
+        waiting = id
+        return
+      }
       const offer: Offer<N> = {
         id,
         describe: () => config.describe(id),
@@ -176,6 +184,7 @@ export function createNotifications<N extends Notice>(
     function update(next?: T, deliberate = false) {
       if (target === next) return
       target = next
+      waiting = undefined
       clearTimeout(delay)
       delay = undefined
       // Losing reach cancels unfinished dwell. A qualified offer owns its reading time.
@@ -199,6 +208,7 @@ export function createNotifications<N extends Notice>(
       if (id === undefined) return
       retired.add(id)
       if (target === id) {
+        waiting = undefined
         clearTimeout(delay)
         delay = undefined
       }
@@ -231,21 +241,29 @@ export function createNotifications<N extends Notice>(
         if (enabled === value) return
         enabled = value
         if (!value) {
-          const previous = target
-          slot.reset()
-          target = previous
+          cancel()
           if (active?.kind === kind) retire()
         } else if (target && !retired.has(target)) settle(target)
         resolve()
       },
       get blocked() {
         observer?.read()
-        return !!slot.blocked
+        return blocked
       },
-      set blocked(value: boolean) {
-        if (!!slot.blocked === value) return
-        slot.blocked = value
-        if (value && active?.kind === kind) retire()
+      set blocked(value: T | undefined) {
+        if (blocked === value) return
+        blocked = value
+        if (value !== undefined) {
+          if (active?.kind === kind && current?.id === value) retire()
+          if (slot.ready?.id === value) {
+            slot.ready = undefined
+            if (target === value) waiting = value
+          }
+        }
+        if (waiting !== undefined && waiting !== blocked) {
+          settle(waiting)
+          waiting = undefined
+        }
         resolve()
       },
     }

@@ -98,7 +98,9 @@ except the seconds returned by the optional controller grace callback.
   ends unfinished dwell. Looking away preserves qualified choices and the
   remaining reading time. Use `reach.target` for controller actions and
   `art.target` for immediate reach, including when `art.enabled` is false.
-  Use `art.blocked` for a temporary conflict with another control.
+  Set `art.blocked` to the target ID owned by another control. Other
+  targets keep their reading time. Update reach before clearing the block
+  with `undefined` so a departed target cannot appear on release.
 - Call `tour.visit('studio', { context: 'east', variant: 'evening', delay: 8000 })`
   and feed `notices.advance(elapsedMs)` only active exploration time. Read
   `tour.pending` to prepare assets. A new room restarts the countdown while
