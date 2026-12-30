@@ -7,9 +7,10 @@ import {
   Matrix4,
   Scene,
 } from 'three'
-import { flight, shopCenters, walls, type Year } from '@/starter/place.ts'
+import { sceneLayout } from '@/core'
+import { type Finish, flight, palettes, shopCenters, walls, type Year } from '@/starter/place.ts'
 import { hallMaterial } from '@/starter/shading.ts'
-import { storefronts } from '@/starter/storefronts.ts'
+import { type Box, storefronts } from '@/starter/storefronts.ts'
 import { cachedFrustum, trimInstanceTail } from '@/three'
 
 export function buildHall() {
@@ -27,37 +28,52 @@ export function buildHall() {
     const boxes = new InstancedMesh(cube, material, capacity)
     boxes.count = 0
     scene.add(boxes)
-    function box(x: number, y: number, z: number, w: number, h: number, d: number, tint: number) {
+    const finishes = new Map<Finish, number[]>()
+    const box: Box = (x, y, z, w, h, d, tint) => {
       const index = boxes.count++
       boxes.setMatrixAt(index, matrix.makeScale(w, h, d).setPosition(x, y, z))
-      boxes.setColorAt(index, color.setHex(tint))
-      return index
+      if (typeof tint === 'number') boxes.setColorAt(index, color.setHex(tint))
+      else {
+        const indices = finishes.get(tint)
+        if (indices) indices.push(index)
+        else finishes.set(tint, [index])
+      }
     }
-    return { boxes, box }
+    function recolor(colors: Record<Finish, number>) {
+      for (const [finish, indices] of finishes) {
+        color.setHex(colors[finish])
+        for (const index of indices) boxes.setColorAt(index, color)
+      }
+      if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true
+    }
+    return { boxes, box, recolor }
   }
-  const cream = 0xf7e7ca,
-    ink = 0x243d42,
-    sage = 0x7fa39a
   const atrium = batch(291)
   const gallery = batch(10 + flight.steps)
-  for (const { box } of [atrium, gallery]) {
-    const side = box === atrium.box ? 1 : -1
-    // A second wall color shows where the gallery starts beyond the doorway.
-    const wall = side === 1 ? cream : sage
-    box(0, 4.1, 4 * side, 10, 0.2, 8, cream)
-    box(0, 2, 8.1 * side, 10, 4, 0.2, side === 1 ? ink : sage)
+  const layout = sceneLayout<Year, typeof palettes>(() => palettes)
+  function configure(year: Year, profile: typeof palettes) {
+    const { colors } = profile[year]
+    atrium.recolor(colors)
+    gallery.recolor(colors)
+  }
+  for (const { box, side, wall } of [
+    { box: atrium.box, side: 1, wall: 'wall' },
+    { box: gallery.box, side: -1, wall: 'galleryWall' },
+  ] as const) {
+    box(0, 4.1, 4 * side, 10, 0.2, 8, 'wall')
+    box(0, 2, 8.1 * side, 10, 4, 0.2, wall)
     for (const x of [-5.1, 5.1]) box(x, 2, side * 4, 0.2, 4, 8, wall)
     for (let i = 0; i < 5; i++) {
-      box(0, 3.9, side * (i * 1.55 + 0.7), 10, 0.2, 0.22, ink)
+      box(0, 3.9, side * (i * 1.55 + 0.7), 10, 0.2, 0.22, 'trim')
     }
   }
-  atrium.box(0, -0.1, 4, 10, 0.2, 8, 0xd6b48c)
+  atrium.box(0, -0.1, 4, 10, 0.2, 8, 'floor')
   for (const [left, , right] of walls) {
     const x = (left + right) / 2
-    atrium.box(x, 2, 0, right - left, 4, 0.3, cream)
+    atrium.box(x, 2, 0, right - left, 4, 0.3, 'wall')
   }
-  atrium.box(0, 3.55, 0, 3, 0.9, 0.3, ink)
-  const accents = storefronts(atrium.box, shopCenters)
+  atrium.box(0, 3.55, 0, 3, 0.9, 0.3, 'trim')
+  storefronts(atrium.box, shopCenters)
   // The landing is the final tread. Share rise and run with the walking surface.
   const landing = (flight.steps - 1) * flight.tread
   const bottom = -0.2
@@ -68,13 +84,13 @@ export function buildHall() {
     10,
     flight.height - bottom,
     8 - landing,
-    0xb8cebf
+    'floor'
   )
   for (let i = 1; i < flight.steps; i++) {
     const h = i * flight.rise
-    gallery.box(0, h / 2, -(i - 0.5) * flight.tread, 10, h, flight.tread, cream)
+    gallery.box(0, h / 2, -(i - 0.5) * flight.tread, 10, h, flight.tread, 'wall')
   }
-  gallery.box(0, 2, -7.95, 5, 2.7, 0.1, cream)
+  gallery.box(0, 2, -7.95, 5, 2.7, 0.1, 'wall')
   const mural = batch(45)
   // Room spheres overlap at the doorway. Test the tighter boxes first, then
   // skip trailing storefront instances when the visitor looks away.
@@ -106,15 +122,16 @@ export function buildHall() {
     mural.boxes.instanceMatrix.needsUpdate = true
     if (mural.boxes.instanceColor) mural.boxes.instanceColor.needsUpdate = true
   }
-  function apply(year: Year) {
-    for (const index of accents)
-      atrium.boxes.setColorAt(index, color.setHex(year === '1975' ? 0xe54c16 : 0x0088a0))
-    if (atrium.boxes.instanceColor) atrium.boxes.instanceColor.needsUpdate = true
-  }
   function dispose() {
     for (const batch of [atrium, gallery, mural]) batch.boxes.dispose()
     cube.dispose()
     material.dispose()
   }
-  return { scene, apply, paint, dispose }
+  return {
+    scene,
+    ready: layout.ready,
+    apply: (year: Year) => layout.apply(configure, year),
+    paint,
+    dispose,
+  }
 }

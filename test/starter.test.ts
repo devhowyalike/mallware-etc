@@ -150,11 +150,11 @@ test('GET BUSY writes the drawing buffer once per viewport change', async (t) =>
   assert.deepEqual(errors, [])
 })
 
-test('standalone starter shares the mural download and restores the preferred year', async (t) => {
+test('GET BUSY shares the mural download and keeps the same year on both sides of the steps', async (t) => {
   const starter = await openStarter(t)
   const { page, errors } = starter
   await page.locator('#gallery').tap()
-  await page.getByText('Gallery · 1999').waitFor()
+  await page.getByText('Gallery · 1975').waitFor()
   assert.equal(await page.locator('nav [aria-current="location"]').textContent(), 'Gallery')
   await page.locator('#history').click()
   await page.getByRole('dialog', { name: 'Gallery' }).waitFor()
@@ -228,14 +228,14 @@ test('GET BUSY actions guard menus and support keyboard, drag, touch and control
   assert.equal(await picker.inputValue(), '1975')
   await canvas.focus()
   await page.keyboard.press('2')
-  await page.getByText('Gallery · 1999').waitFor()
+  await page.getByText('Gallery · 1975').waitFor()
   assert.equal(await picker.inputValue(), '1975')
   await page.keyboard.press('i')
   await dialog.waitFor()
   await page.keyboard.press('1')
   await page.keyboard.press('y')
   assert.equal(await picker.inputValue(), '1975')
-  assert.equal(await page.locator('h1').textContent(), 'Gallery · 1999')
+  assert.equal(await page.locator('h1').textContent(), 'Gallery · 1975')
   await page.keyboard.press('Escape')
   await page.keyboard.press('1')
   await page.getByText('Atrium · 1975').waitFor()
@@ -305,7 +305,7 @@ test('GET BUSY actions guard menus and support keyboard, drag, touch and control
   await press(4)
   assert.equal(await picker.inputValue(), '1975')
   await press(5)
-  assert.equal(await page.locator('h1').textContent(), 'Gallery · 1999')
+  assert.equal(await page.locator('h1').textContent(), 'Gallery · 1975')
   await press(0)
   assert.equal(await dialog.isVisible(), true)
   await press(1)
@@ -338,7 +338,7 @@ async function developmentStarter(t: TestContext) {
 test('the starter development page uses the same rendered controls without rewriting a repeated visit', async (t) => {
   const page = await developmentStarter(t)
   await page.locator('#gallery').tap()
-  await page.getByText('Gallery · 1999').waitFor()
+  await page.getByText('Gallery · 1975').waitFor()
   const repeated = await page.locator('#gallery').evaluate(async (button) => {
     const writes: MutationRecord[] = []
     const observer = new MutationObserver((records) => writes.push(...records))
@@ -419,7 +419,7 @@ test('GET BUSY honors Data Saver and retries missing artwork only on a later vis
   const failure = page.waitForResponse((r) => r.url().endsWith('.json'))
   await page.locator('#gallery').click()
   assert.equal((await failure).status(), 503)
-  await page.getByText('Gallery · 1999').waitFor()
+  await page.getByText('Gallery · 1975').waitFor()
   await page.clock.runFor(750)
   assert.equal(starter.murals, 1)
   await page.locator('#history').click()

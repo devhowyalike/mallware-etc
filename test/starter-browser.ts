@@ -8,6 +8,7 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three'
+import { createSpatial, definePlace } from '@/core'
 import { building } from '@/starter/building.ts'
 import { createWalkthrough, prepareMeshes } from '@/three'
 
@@ -57,10 +58,21 @@ export async function overlappingVisits() {
     progress = 0,
     errors = 0
   const gate = Promise.withResolvers<void>()
+  // Force a layout change on entry to exercise failure and retry at a doorway.
+  const singleYearGallery = definePlace({
+    calendar: building.calendar,
+    start: building.start,
+    locations: {
+      ...building.locations,
+      gallery: { ...building.locations.gallery, years: ['1999'] },
+    },
+  })
   const b = createWalkthrough({
     canvas: createCanvas(),
     place: {
       ...building,
+      ...singleYearGallery,
+      spatial: createSpatial(singleYearGallery, { hall: { years: building.calendar.years } }),
       build(ctx) {
         const model = building.build(ctx)
         const hall = model.sections.hall

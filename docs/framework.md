@@ -73,7 +73,7 @@ const place = definePlace({
 place.arrival('gallery', '1975') // preferred '1975', year '1999'
 ```
 
-In GET BUSY, try `tour.setYear('1975')`. Walk into the gallery to see its only available version, then walk back to the atrium. The visitor's original preference still applies there. [The starter guide](starter.md#optional-year-selection) shows how to change this example.
+This example restricts the gallery to 1999. GET BUSY ships with both years available in both rooms. Try `tour.setYear('1975')` to change the whole hall in place. [The starter guide](starter.md#optional-year-selection) shows how to try the single-year gallery above.
 
 ## Integrate a custom renderer or UI
 
