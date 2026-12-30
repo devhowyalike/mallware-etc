@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/devhowyalike/mallware-etc/compare/0.9.0...0.10.0) (2026-12-30)
+
+
+### Features
+
+* **actions:** add contextual prompts and walk-through triggers ([a6c437d](https://github.com/devhowyalike/mallware-etc/commit/a6c437d1f6af806d3fd088f0add67dff5bda05b1))
+
 ## [0.9.0](https://github.com/devhowyalike/mallware-etc/compare/0.8.0...0.9.0) (2026-12-30)
 
 
