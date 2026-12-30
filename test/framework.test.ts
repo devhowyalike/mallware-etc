@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { InstancedMesh, Matrix4 } from 'three'
+import { Color, InstancedMesh, Matrix4 } from 'three'
 import { move, radius } from '@/core/movement.ts'
 import { createCalendar, definePlace } from '@/core/place.ts'
 import { createTravel } from '@/core/travel/agent.ts'
 import { createNetwork } from '@/core/travel/network.ts'
 import { buildHall } from '@/starter/hall.ts'
-import { displays, flight, getBusy, mainFloor, roomAt, spatial, walkable } from '@/starter/place.ts'
+import {
+  displays,
+  flight,
+  getBusy,
+  mainFloor,
+  palettes,
+  roomAt,
+  spatial,
+  walkable,
+} from '@/starter/place.ts'
 
 test('a place owns its fallback order and resolves visits without changing preferred years', async () => {
   const calendar = createCalendar(['1900', '1910', '1990'], { '1900': ['1990'] })
@@ -87,6 +96,55 @@ test('GET BUSY shares geometry and material across two rooms and optional artwor
     const triangles = batches.reduce((n, b) => n + (b.count * b.geometry.index!.count) / 3, 0)
     assert.equal(triangles, 4188)
   }
+})
+
+test('the hall changes both room palettes in place and keeps the original mural', (t) => {
+  const hall = buildHall()
+  t.after(hall.dispose)
+  hall.paint([0x238e91])
+  const [atrium, gallery, mural] = hall.scene.children.filter((o) => o instanceof InstancedMesh)
+  const color = new Color()
+  function colors(batch: InstancedMesh) {
+    return Array.from({ length: batch.count }, (_, i) => {
+      batch.getColorAt(i, color)
+      return color.getHex()
+    })
+  }
+  hall.apply('1975')
+  const rooms = [atrium, gallery]
+  const original = rooms.map(colors)
+  const fixed = colors(mural)
+  const buffers = rooms.map((room) => room.instanceColor!)
+  const versions = buffers.map((buffer) => buffer.version)
+  hall.apply('1975')
+  assert.deepEqual(
+    buffers.map((buffer) => buffer.version),
+    versions
+  )
+  hall.apply('1999')
+  assert.ok(hall.ready('1999') && !hall.ready('1975'))
+  const renovated = rooms.map(colors)
+  for (const [i, room] of rooms.entries()) {
+    assert.equal(room.instanceColor, buffers[i])
+    assert.equal(buffers[i].version, versions[i] + 1)
+    const wall = room === gallery ? 'galleryWall' : 'wall'
+    assert.ok(original[i].includes(palettes['1975'].colors[wall]))
+    assert.ok(renovated[i].includes(palettes['1999'].colors[wall]))
+  }
+  const before = original.flat()
+  const after = renovated.flat()
+  const changed = before.flatMap((hex, i) => (hex === after[i] ? [] : [i]))
+  assert.deepEqual(
+    new Set(changed.map((i) => before[i])),
+    new Set(Object.values(palettes['1975'].colors))
+  )
+  assert.deepEqual(
+    new Set(changed.map((i) => after[i])),
+    new Set(Object.values(palettes['1999'].colors))
+  )
+  assert.deepEqual(colors(mural), fixed)
+  hall.apply('1975')
+  assert.deepEqual(rooms.map(colors), original)
 })
 
 test('the gallery landing and every tread match the walking surface', () => {

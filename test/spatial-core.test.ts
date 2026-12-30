@@ -9,7 +9,7 @@ import { getBusy, mainFloor, roomAt, spatial } from '@/starter/place.ts'
 test('GET BUSY resolves the room and the shared map independently', () => {
   for (const preferred of getBusy.calendar.years) {
     const gallery = spatial.resolve('gallery', preferred)
-    assert.equal(gallery.year, '1999')
+    assert.equal(gallery.year, preferred)
     assert.equal(gallery.map, 'hall')
     assert.equal(roomAt(gallery.arrival), 'gallery')
     assert.equal(gallery.arrival.y, mainFloor.eyeY(0, -2))

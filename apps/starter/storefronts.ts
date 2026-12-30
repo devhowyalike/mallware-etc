@@ -1,12 +1,14 @@
-type Box = (
+import type { Finish } from '@/starter/place.ts'
+
+export type Box = (
   x: number,
   y: number,
   z: number,
   w: number,
   h: number,
   d: number,
-  tint: number
-) => number
+  tint: number | Finish
+) => void
 
 // Each letter is five rows of three pixels, from top to bottom.
 const letters: Record<string, string> = {
@@ -36,30 +38,28 @@ function sign(box: Box, x: number, text: string) {
     }
 }
 
-// Build the shared shop front. Return the parts that change color by year.
+// Both shops use the atrium's trim and awning colors.
 function front(box: Box, x: number, name: string) {
-  box(x, 1.4, face + 0.02, 2.9, 2.3, 0.04, ink)
+  box(x, 1.4, face + 0.02, 2.9, 2.3, 0.04, 'trim')
   box(x, 1.45, face + 0.05, 2.7, 2, 0.04, glow)
   box(x, 0.2, face + 0.12, 2.9, 0.4, 0.24, wood)
-  const accents = [box(x, 3.08, face + 0.05, 2.9, 0.62, 0.12, ink)]
+  box(x, 3.08, face + 0.05, 2.9, 0.62, 0.12, 'awning')
   // Alternate the awning stripes and let them slope away from the sign.
   for (let i = 0; i < 9; i++) {
     const stripe = x + (i - 4) * (2.9 / 9)
     for (let step = 0; step < 3; step++) {
-      const part = box(
+      box(
         stripe,
         2.7 - step * 0.09,
         face + 0.14 + step * 0.13,
         2.9 / 9,
         0.1,
         0.16,
-        white
+        i % 2 === 0 ? 'awning' : white
       )
-      if (i % 2 === 0) accents.push(part)
     }
   }
   sign(box, x, name)
-  return accents
 }
 
 function records(box: Box, x: number) {
@@ -104,8 +104,8 @@ function shoes(box: Box, x: number) {
 }
 
 export function storefronts(box: Box, [left, right]: number[]) {
-  const accents = [...front(box, left, 'RECORDS'), ...front(box, right, 'SHOES')]
+  front(box, left, 'RECORDS')
+  front(box, right, 'SHOES')
   records(box, left)
   shoes(box, right)
-  return accents
 }

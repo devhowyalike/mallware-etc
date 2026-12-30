@@ -10,10 +10,11 @@ The framework owns reusable behavior such as movement, navigation and loading. Y
 
 - **Walkable floor plans** connect storefronts, corridors and open courts. Set arrival views for visitors who jump directly to a destination.
 - **Stairs, ramps and collisions** keep the camera at eye level and let visitors slide past walls, kiosks and railings.
-- **Keyboard, mouse, touch and gamepad helpers** let you customize how visitors walk and interact. Pointer controls handle drag look, taps, hover and pointer lock.
+- **Keyboard, mouse, touch and gamepad helpers** handle movement, pointer lock, taps, drag look and focus in menus.
 - **Contextual actions** show prompts when visitors face a target and let walking through a doorway trigger the same action.
 - **Background loading** prepares nearby spaces, shares downloads, respects Data Saver and lets an app retry missing artwork on a later visit.
-- **Three.js rendering helpers** support staged previews, adaptive quality, instancing, visibility through doorways and mirror passes.
+- **Three.js rendering helpers** adjust quality, skip hidden geometry and share materials across instances and mirror passes.
+- **Browser audio** can start on a visitor's first gesture and recover when the browser suspends playback.
 - **Optional Svelte controls** provide a floor plan, destination buttons, loading screens, a joystick, notifications and a stats panel.
 - **Typed place definitions** catch unknown destinations during development.
 - **Optional year selection** lets visitors explore different versions of a mall, such as its opening day and a later renovation.
@@ -30,7 +31,7 @@ Mallware Etc. grew out of this virtual reconstruction of Neshaminy Mall in Bensa
 
 <img src="https://raw.githubusercontent.com/devhowyalike/mallware-etc/main/docs/gallery/get-busy.webp" alt="GET BUSY atrium in 1975, with a record shop and a shoe shop beside the steps to the gallery" width="640">
 
-The starter example has two rooms, two shop fronts and a short flight of stairs. It is built from simple boxes so you can see how the geometry and walking rules fit together.
+The starter has two rooms, two shop fronts and a short flight of stairs built from simple boxes. Press **Y** in either room to switch between the 1975 and 1999 color schemes.
 
 ## Get started
 
@@ -48,7 +49,7 @@ For TypeScript, also install the Three.js types.
 npm install -D @types/three
 ```
 
-Each entry point needs only the peers listed here. The core works on its own.
+The core works on its own. See the [walkthrough APIs by task](https://github.com/devhowyalike/mallware-etc/blob/main/docs/walkthrough-apis.md) to find a specific helper.
 
 | Import | Purpose | Peer |
 | --- | --- | --- |
@@ -95,7 +96,7 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. Walk from the atrium into the gallery with **W** or **↑**. Drag to look around. Press **1** or **2** to jump between rooms. The [starter guide](https://github.com/devhowyalike/mallware-etc/blob/main/docs/starter.md) shows how to change the stairs and add another room.
+Open the local address printed by Vite. Walk with **WASD** or a controller. Face a shop and press **E** or tap its name to read its story. Press **1** or **2** to jump between rooms. See the [starter guide](https://github.com/devhowyalike/mallware-etc/blob/main/docs/starter.md) to change the displays, stairs and rooms.
 
 ## What you can build
 

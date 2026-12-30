@@ -15,7 +15,7 @@ The components under [packages/svelte](../packages/svelte) receive data and call
 
 Update the displayed location or year when a visit succeeds. An open map can receive the visitor marker while the player moves. Keep the camera pose out of component state when the map is closed.
 
-GET BUSY uses [server rendering](../apps/starter/entry-server.ts) to put its initial destination, year options and history in the HTML. No Svelte runtime ships in the starter browser bundle. The [entry script](../apps/starter/main.ts) uses native events and updates the heading and current button only when their values change. The [place](../apps/starter/place.ts) supplies the order for both the buttons and the keyboard bindings.
+GET BUSY uses [server rendering](../apps/starter/entry-server.ts) to put its initial destination, year options, shop prompts and history in the HTML. No Svelte runtime ships in the starter browser bundle. The [entry script](../apps/starter/main.ts) calls the `modal` action directly on the rendered dialog and updates the heading, current button and shop prompt only when their values change. The [place](../apps/starter/place.ts) supplies the order for both the buttons and the keyboard bindings.
 
 ## Styling and checks
 

@@ -30,6 +30,9 @@ export default defineConfig({
   base: './',
   build: {
     rollupOptions: {
+      // The source alias bypasses the package's sideEffects flag. Importing
+      // createDialogs should leave the server-rendered components on the server.
+      treeshake: { moduleSideEffects: (id) => !id.endsWith('/packages/svelte/index.ts') },
       output: {
         // Let the browser cache Three.js separately from edits to the rooms.
         manualChunks(id) {

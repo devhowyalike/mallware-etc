@@ -22,7 +22,6 @@ export const building = {
   locate: roomAt,
   build({ network, invalidate, signal }) {
     const hall = buildHall()
-    let layout: Year | undefined
     const open = fileSource(network)
     const artwork = sharedLoad(async () => {
       const colors = await open(
@@ -40,10 +39,9 @@ export const building = {
           jobs: () => [],
           detailJobs: (id) =>
             id === 'gallery' && !artwork.request ? [{ key: mural, run: download(mural) }] : [],
-          ready: (year) => layout === year,
+          ready: hall.ready,
           async prepare(year) {
             hall.apply(year)
-            layout = year
           },
         },
       },
