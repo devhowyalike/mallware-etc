@@ -13,14 +13,14 @@ type Proximity<T, N> = {
   quick?(id: T): boolean
 }
 
-type Context<T, N> = {
-  describe(id: T, variant: string): N
+type Context<T, V, N> = {
+  describe(id: T, variant: V): N
   cooldown: number
   locked?(): boolean
 }
 
-type Visit = {
-  variant: string
+type Visit<V> = {
+  variant: V
   context?: string
   delay: number
   enabled?: boolean
@@ -137,7 +137,10 @@ export function createNotifications<N extends Notice>(
     observer?.changed()
   }
 
-  function source<T extends string>(kind: N['kind'], config: Proximity<T, N>) {
+  function source<K extends N['kind'], T extends string = string>(
+    kind: K,
+    config: Proximity<T, N & { kind: NoInfer<K> }>
+  ) {
     let target: T | undefined
     let enabled = true
     let blocked: T | undefined
@@ -269,8 +272,11 @@ export function createNotifications<N extends Notice>(
     }
   }
 
-  function context<T extends string>(kind: N['kind'], config: Context<T, N>) {
-    let last: { id: T; options: Visit; group: string } | undefined
+  function context<K extends N['kind'], T extends string = string, V extends string = string>(
+    kind: K,
+    config: Context<T, V, N & { kind: NoInfer<K> }>
+  ) {
+    let last: { id: T; options: Visit<V>; group: string } | undefined
     let queued: typeof last
     let elapsed = 0
     let cooldown = 0
@@ -291,9 +297,9 @@ export function createNotifications<N extends Notice>(
       queued = next
     }
 
-    function visit(id: T, options: Visit): void
+    function visit(id: T, options: Visit<V>): void
     function visit(id?: undefined): void
-    function visit(id?: T, options?: Visit) {
+    function visit(id?: T, options?: Visit<V>) {
       if (
         last &&
         last.id === id &&

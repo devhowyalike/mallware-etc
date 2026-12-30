@@ -119,13 +119,17 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     const notices = createNotifications<{kind:'tour' | 'art', key:string}>({
       priority: ['art','tour'], duration: 500
     })
-    const art = notices.source<'print'>('art', {dwell: 100, describe: key => ({kind:'art',key})})
+    const art = notices.source<'art','print'>('art', {dwell: 100, describe: key => ({kind:'art',key})})
     const reach = promptGrace(art, () => 1)
     reach.update('print')
     // @ts-expect-error Only declared targets are in reach.
     reach.update('unknown')
-    const tour = notices.context<string>('tour', {cooldown: 200, describe: key => ({kind:'tour',key})})
+    const tour = notices.context<'tour',string,'evening'>('tour', {cooldown: 200, describe: key => ({kind:'tour',key})})
     tour.visit('room', {variant:'evening', delay:100})
+    // @ts-expect-error A source cannot describe a different kind.
+    notices.source('art', {dwell: 100, describe: key => ({kind:'tour',key})})
+    // @ts-expect-error Context variants are restricted to the configured union.
+    tour.visit('room', {variant:'morning', delay:100})
     tour.visit()
     notices.reset()
     declare const controls: ReturnType<typeof pointerControls>

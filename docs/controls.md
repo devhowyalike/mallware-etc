@@ -66,12 +66,12 @@ except the seconds returned by the optional controller grace callback.
     priority: ['art', 'tour'], duration: 6000,
     onAccept: item => console.log(item.label)
   })
-  const art = notices.source<string>('art', {
+  const art = notices.source('art', {
     dwell: 750, switch: 1000,
     describe: id => ({ kind: 'art', key: 'art-' + id, label: 'Inspect ' + id })
   })
   const reach = promptGrace(art, () => 0.5)
-  const tour = notices.context<string>('tour', {
+  const tour = notices.context('tour', {
     cooldown: 15000,
     describe: (id, variant) => ({
       kind: 'tour', key: 'tour-' + id + variant, label: variant + ' tour of ' + id

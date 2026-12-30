@@ -21,16 +21,16 @@ function gallery(t: TestContext, accepted?: () => void) {
     },
     { read() {}, changed: () => changes++ }
   )
-  const guide = notices.source<string>('guide', {
+  const guide = notices.source('guide', {
     dwell: 100,
     describe: (key) => ({ kind: 'guide', key }),
   })
-  const art = notices.source<string>('art', {
+  const art = notices.source('art', {
     dwell: 200,
     switch: 300,
     describe: (key) => ({ kind: 'art', key }),
   })
-  const tour = notices.context<string>('tour', {
+  const tour = notices.context('tour', {
     cooldown: 15000,
     locked: () => {
       checks++

@@ -8,7 +8,7 @@
   const activeDialog = () => options?.open ? options : undefined
   type Notice = { kind: 'art'; key: string }
   const notices = createNotifications<Notice>({ duration: 500, priority: ['art'] })
-  const art = notices.source<'print' | 'vase' | 'exit'>('art', {
+  const art = notices.source<'art', 'print' | 'vase' | 'exit'>('art', {
     dwell: 100, approach: 20, switch: 50,
     quick: (id) => id === 'exit',
     describe: key => ({ key, kind: 'art' })
