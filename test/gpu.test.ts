@@ -596,3 +596,44 @@ test('a covered visit finishes without animation frames and never counts its sle
   await hidden
   assert.ok(slow.ready())
 })
+
+test('a temporary reflection target leaves the full mirror cold on success and failure', () => {
+  const scene = new Scene()
+  const panel = new Mesh(new BoxGeometry())
+  panel.position.z = -4
+  scene.add(panel)
+  const mirror = new WebGLRenderTarget(512, 256)
+  const surface = {
+    camera: new PerspectiveCamera(),
+    project: () => true,
+    getRenderTarget: () => mirror,
+  }
+  for (const fail of [false, true]) {
+    let releases = 0
+    let active: WebGLRenderTarget | null = null
+    const renderer = {
+      info: { programs: [] },
+      getRenderTarget: () => active,
+      setRenderTarget(target: WebGLRenderTarget | null) {
+        if (target) {
+          assert.notEqual(target, mirror)
+          assert.deepEqual([target.width, target.height], [1, 1])
+          assert.equal(target.texture.type, mirror.texture.type)
+          target.addEventListener('dispose', () => releases++)
+        }
+        active = target
+      },
+      compile() {
+        if (fail) throw Error('failed compile')
+      },
+    } as unknown as WebGLRenderer
+    const steps = firstViewSteps(renderer, scene, new PerspectiveCamera(), {
+      reflection: () => ({ surface, transientTarget: true }),
+    })
+    if (fail) assert.throws(() => steps.next(), /failed compile/)
+    else assert.equal(steps.next().done, false)
+    assert.equal(active, null)
+    assert.equal(releases, 1)
+    assert.deepEqual([mirror.width, mirror.height], [512, 256])
+  }
+})

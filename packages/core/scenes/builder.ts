@@ -14,6 +14,8 @@ export type Section<LocationId extends string, Year extends string> = {
   release?(): void
   beginDecode?(): void
   // Take one idle slice. Only the first layout may configure the hidden scene.
+  // Opt in only if preload cannot recreate anything freed by release.
+  preloadWhileReleased?: boolean
   preload?(year: Year, gpu: boolean): boolean
   prepare(year: Year, current?: () => boolean): Promise<void>
   ready(year: Year): boolean

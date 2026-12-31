@@ -163,6 +163,12 @@ Pass `timings` to record work in the current visit. Use `opening: true` to
 defer uniform queries to the first draw. In `firstViewSteps` this also
 retains the selected camera layers.
 
+Use `transientTarget: true` on a reflection projection when preparing
+a released mirror. The compiler binds a 1 × 1 clone with the same texture
+format and disposes it before yielding, even if compilation fails. The
+real target remains available for the next draw without being allocated
+by the preview.
+
 For planar mirrors, supply an optional `reflection(mesh)` callback to
 `firstViewSteps` or `prepareFirstView`. Return undefined for ordinary meshes.
 For a mirror, return `{ surface }` with a camera, `getRenderTarget()` and

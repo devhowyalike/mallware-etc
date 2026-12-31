@@ -16,27 +16,41 @@ export function lazySection<Id extends string, Year extends string, T extends ob
   }
 ) {
   let scene: T | undefined
+  let releasePending = false
   function createLoad() {
     return sharedLoad(async () => {
-      scene = await build()
-      return scene
+      const result = await build()
+      scene = result
+      if (releasePending) {
+        // Run attached cleanup too, so construction can renew its idle budget.
+        section.release!()
+        throw new DOMException('Section released during construction', 'AbortError')
+      }
+      return result
     })
   }
   let shared = createLoad()
-  const load = () => shared.load()
+  function load() {
+    // A new visit can claim a build that has not finished yet.
+    releasePending = false
+    return shared.load()
+  }
   const section: Section<Id, Year> = {
     jobs: () => (scene ? [] : jobs()),
     built: () => !!scene,
     ready: (year) => !!scene && (settings?.ready?.(year) ?? true),
     async prepare(year, current = () => true) {
-      const scene = await load()
-      if (current()) return settings?.apply?.(scene, year, current)
+      const loaded = await load()
+      if (scene === loaded && current()) return settings?.apply?.(loaded, year, current)
     },
   }
   const dispose = settings?.dispose
   if (dispose)
     section.release = () => {
-      if (!scene) return
+      if (!scene) {
+        releasePending = !!shared.request
+        return
+      }
       dispose(scene)
       scene = undefined
       shared = createLoad()

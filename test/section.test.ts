@@ -137,3 +137,35 @@ test('a preview waiting on links lends its idle frame without losing its place',
   assert.ok(section.ready('fall'))
   assert.equal(previews, 1)
 })
+
+test('retiring a redrawable target preserves only a completed preview for its own key', async () => {
+  let previews = 0
+  let retired = 0
+  const { section, prepareView } = stagedSection({
+    network: createNetwork(),
+    job: { key: 'pond', run: async () => ({}) },
+    renderer: { shadowMap: { enabled: false } } as WebGLRenderer,
+    key: (season: string) => season,
+    build: async () => ({}),
+    *preview() {
+      previews++
+      yield new Texture()
+    },
+    keepPreparedView: true,
+    release() {
+      retired++
+    },
+  })
+  await section.prepare('winter')
+  assert.ok(section.preload?.('winter', true))
+  section.release!()
+  assert.ok(!section.ready('winter'))
+  await prepareView('winter')
+  assert.equal(previews, 2)
+  section.release!()
+  assert.equal(retired, 2)
+  assert.ok(section.ready('winter'))
+  assert.ok(!section.ready('summer'))
+  await prepareView('winter')
+  assert.equal(previews, 2)
+})

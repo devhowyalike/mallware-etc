@@ -60,6 +60,7 @@ export async function runSlices(
 export function constructionBudget() {
   let resume: (() => void) | undefined
   let travel: ReturnType<typeof frameBudget> | undefined
+  let draining: ReturnType<typeof frameBudget> | undefined
   const idle = frameBudget(
     2,
     () =>
@@ -77,7 +78,13 @@ export function constructionBudget() {
     get promoted() {
       return !!travel
     },
-    checkpoint: () => (travel ? travel() : idle()),
+    checkpoint: () => (travel ?? draining ?? idle)(),
+    // When the queue stops offering frames, finish resident work without
+    // granting the network permissions of a live visit.
+    drain() {
+      draining ??= frameBudget(2, yieldToTimer)
+      advance()
+    },
     advance,
     promote() {
       travel ??= frameBudget()

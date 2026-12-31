@@ -113,6 +113,7 @@ export function sceneConstruction<M, R, T>({
       if (!release) return idle
       section.release = () => {
         release()
+        if (!built && decoding) budget.drain()
         // A section can also release just its preview and keep the scene.
         if (!built || section.built?.() !== false) return
         built = false

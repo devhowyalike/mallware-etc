@@ -46,6 +46,8 @@ export type MirrorProjection = {
   surface: MirrorTarget & { project(viewer: Camera): boolean }
   reflected?: () => Group
   restoreCamera?: boolean
+  // Compile against the same format without allocating the full mirror.
+  transientTarget?: boolean
 }
 
 export type FirstView = Omit<Preparation, 'mirror'> & {
@@ -63,15 +65,28 @@ function collectPrograms(renderer: Renderer, fresh: Program[], compile: () => vo
 }
 
 // Compile the linear shader variant without drawing or clearing the target.
-function compileMirror(renderer: Renderer, scene: Scene, surface: MirrorTarget, group: Group) {
+function compileMirror(
+  renderer: Renderer,
+  scene: Scene,
+  surface: MirrorTarget,
+  group: Group,
+  transient = false
+) {
   const previous = renderer.getRenderTarget()
   const face = renderer.getActiveCubeFace?.()
   const level = renderer.getActiveMipmapLevel?.()
+  const target = surface.getRenderTarget()
+  const temporary = transient ? target.clone() : undefined
   try {
-    renderer.setRenderTarget(surface.getRenderTarget())
+    temporary?.setSize(1, 1)
+    renderer.setRenderTarget(temporary ?? target)
     renderer.compile(group, surface.camera, scene)
   } finally {
-    renderer.setRenderTarget(previous, face, level)
+    try {
+      renderer.setRenderTarget(previous, face, level)
+    } finally {
+      temporary?.dispose()
+    }
   }
 }
 
@@ -158,7 +173,7 @@ export function* firstViewSteps(
         const visit = options.timings?.visit
         const start = visit?.start()
         collectPrograms(renderer, fresh, () =>
-          compileMirror(renderer, compileScene, surface, group)
+          compileMirror(renderer, compileScene, surface, group, pass.transientTarget)
         )
         visit?.record('shader', start)
         for (const child of group.children) resources.add(child as Mesh)
@@ -348,6 +363,9 @@ export function stagedView(renderer: Pick<WebGLRenderer, 'shadowMap'>, shadows: 
   return {
     advance,
     clear,
+    get complete() {
+      return key !== undefined && !steps
+    },
     ready: (id: string) => key === id && !steps,
     // Whether the last advance did anything besides wait for the driver.
     worked: () => worked,

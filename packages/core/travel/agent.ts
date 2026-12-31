@@ -34,6 +34,7 @@ export type TravelOptions<
   backgroundJobs?: () => Job[]
   current?: LocationId
   routes?: Routes<LocationId>
+  retentionLimit?: (from: Origin<LocationId>, hasArrived: boolean) => number
 }
 
 export function createTravel<
@@ -50,9 +51,11 @@ export function createTravel<
     backgroundJobs,
     current = place.start,
     routes,
+    retentionLimit,
   }: TravelOptions<LocationId, Year, SectionId>) {
     const builder = sceneBuilder(place, sections)
-    const queue = routes && preparationQueue(place, routes, sections, builder.preload)
+    const queue =
+      routes && preparationQueue(place, routes, sections, builder.preload, retentionLimit)
     const state: TravelState<LocationId> = {
       current,
       pending: undefined,
@@ -62,6 +65,7 @@ export function createTravel<
     }
     const listeners = new Set<(state: Readonly<TravelState<LocationId>>) => void>()
     let latest = 0
+    let placing = false
 
     function update(changes: Partial<TravelState<LocationId>>) {
       Object.assign(state, changes)
@@ -103,6 +107,8 @@ export function createTravel<
     // Commit to a destination. Its downloads start now, while the travel
     // screen fades in. The returned work decodes and builds under the screen.
     function plan(destination: LocationId, selected: Year) {
+      // Legacy callers may use plan() for a cached visit without reporting placement.
+      placing = !!retentionLimit
       const visit = ++latest
       const { year, ready, jobs, entry } = selection(destination, selected)
       const timing = network.timings?.begin(destination, year, ready, entry)
@@ -159,6 +165,7 @@ export function createTravel<
 
     // Navigation calls this when the visitor is placed at the destination.
     function arrived(destination: LocationId) {
+      placing = false
       queue?.arrived(destination)
       latest++
       closeVisit?.()
@@ -175,6 +182,7 @@ export function createTravel<
     // The visitor stays where they were and can retry the same destination.
     function fail(destination: LocationId) {
       // Navigation also reports transition errors after preparation rejects.
+      placing = false
       if (state.failed === destination) return
       latest++
       closeVisit?.()
@@ -258,7 +266,7 @@ export function createTravel<
     }
 
     function idle(year: Year, from: Origin<LocationId>) {
-      if (network.visiting || !queue || !network.allowed('idle')) return false
+      if (network.visiting || placing || !queue || !network.allowed('idle')) return false
       const target = active.get('plan')?.destinations[0]
       const next = queue.select(from, year, target)
       if (next) {
@@ -292,6 +300,12 @@ export function createTravel<
       entry: (id: LocationId, year: Year) => selection(id, year).entry(),
       plan,
       arrived,
+      opening() {
+        if (!placing) queue?.opening()
+      },
+      get retainedSections() {
+        return queue?.retained
+      },
       fail,
       consider,
       startBackground,
