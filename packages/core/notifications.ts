@@ -13,7 +13,8 @@ export type NotificationOptions<N extends Notice> = {
   duration: number
   resumeOnClose?: boolean
   priority: readonly N['kind'][]
-  onAccept?: (item: N) => void
+  maxBanners?: number
+  onAccept?: (item: N, saved: boolean) => void
 }
 
 type Proximity<T, N> = {
@@ -41,6 +42,7 @@ type Visit<V> = {
 type Offer<N> = {
   id: string
   target: string
+  variant?: string
   describe(): N
   retire(): void
 }
@@ -56,7 +58,14 @@ type Source<N> = {
 type Observer = { read(): void; changed(): void }
 
 export function createNotifications<N extends Notice>(
-  { duration, priority, persistence, onAccept, resumeOnClose = false }: NotificationOptions<N>,
+  {
+    duration,
+    priority,
+    persistence,
+    onAccept,
+    resumeOnClose = false,
+    maxBanners = 1,
+  }: NotificationOptions<N>,
   observer?: Observer
 ) {
   const sources = new Map<string, Source<N>>()
@@ -67,7 +76,20 @@ export function createNotifications<N extends Notice>(
   let paused = false
   let held = false
   let remaining = 0
-  let timer: ReturnType<typeof createAnnouncementTimer> | undefined
+  if (!Number.isSafeInteger(maxBanners) || maxBanners < 1)
+    throw new RangeError('Invalid banner limit')
+  const empty: readonly N[] = []
+  let banners = empty
+  let visibleLimit = maxBanners
+  let displayed = empty
+  const timers = new Map<
+    N,
+    {
+      target: string
+      variant?: string
+      timer: ReturnType<typeof createAnnouncementTimer>
+    }
+  >()
   let overlayOpen = false
 
   const history = createNoticeHistory(priority, persistence)
@@ -83,12 +105,17 @@ export function createNotifications<N extends Notice>(
         !history.entries.some((item) => item.key === active?.key))
     )
       retire()
+    removeSaved(
+      (item) =>
+        !history.shown.get(item.kind)?.has(timers.get(item)!.target) ||
+        !history.entries.some((entry) => entry.key === item.key)
+    )
     for (const [kind, slot] of sources) {
       if (slot.ready && slot.ready !== current && history.shown.get(kind)?.has(slot.ready.target))
         slot.ready = undefined
       slot.sync?.()
     }
-    observer?.changed()
+    resolve()
   }
 
   function covered() {
@@ -106,14 +133,49 @@ export function createNotifications<N extends Notice>(
     if (source.advance) clocks.push(source.advance)
   }
 
-  function retire() {
-    timer?.pause()
-    timer = undefined
+  function updateDisplayed() {
+    displayed = banners.length > visibleLimit ? banners.slice(0, visibleLimit) : banners
+  }
+
+  function removeBanners(matches: (item: N) => boolean) {
+    if (!banners.some(matches)) return
+    banners = banners.filter((item) => {
+      if (!matches(item)) return true
+      timers.get(item)?.timer.pause()
+      timers.delete(item)
+      return false
+    })
+    updateDisplayed()
+    if (!banners.length) held = false
+  }
+
+  function removeSaved(matches: (item: N) => boolean) {
+    removeBanners((item) => item !== active && matches(item))
+  }
+
+  function savedTarget(item: N, kind: string, target: string) {
+    return item.kind === kind && timers.get(item)?.target === target
+  }
+
+  function timeBanner(item: N, { target, variant }: Offer<N>, ms: number) {
+    timers.set(item, {
+      target,
+      variant,
+      timer: createAnnouncementTimer(ms, () => dismissBanner(item)),
+    })
+  }
+
+  // Only the live offer owns its source. A displaced banner keeps the same
+  // timer, or transfers its remaining exploration time to a reading timer.
+  function retire(displaced = false) {
+    if (active) {
+      if (!displaced || maxBanners === 1) removeBanners((item) => item === active)
+      else if (!timers.has(active)) timeBanner(active, current!, remaining)
+    }
     current?.retire()
     restored = false
     current = undefined
     active = undefined
-    held = false
   }
 
   function dismissCurrent() {
@@ -121,8 +183,24 @@ export function createNotifications<N extends Notice>(
     resolve()
   }
 
+  function dismissBanner(item: N) {
+    if (!canShow() || !banners.includes(item)) return
+    if (item === active) return dismissCurrent()
+    removeBanners((other) => other === item)
+    resolve()
+  }
+
+  function acceptBanner(item: N) {
+    if (!canShow() || !banners.includes(item)) return
+    const saved = item !== active
+    batch(() => {
+      dismissBanner(item)
+      onAccept?.(item, saved)
+    })
+  }
+
   function dismiss() {
-    if (current && canShow()) dismissCurrent()
+    if (banners.length) dismissBanner(banners[0])
   }
 
   // A transition can change several sources. Only record the final selection.
@@ -148,7 +226,10 @@ export function createNotifications<N extends Notice>(
     const owner = active && sources.get(active.kind)
     const visible = !paused && canShow()
     // An active context survives a temporary interruption such as a transition.
-    if ((open && !resumeOnClose) || (suspended && !owner?.advance)) retire()
+    if (open && !resumeOnClose) {
+      retire()
+      removeSaved(() => true)
+    } else if (suspended && !owner?.advance) retire()
     else if (visible && !held) {
       let next: Offer<N> | undefined
       for (const kind of priority) {
@@ -157,13 +238,21 @@ export function createNotifications<N extends Notice>(
         if (next) break
       }
       if (next !== current) {
-        retire()
+        retire(!!next)
         if (next) {
           current = next
           active = next.describe()
+          const key = active.key
+          removeSaved((item) => item.key === key)
+          if (banners.length === maxBanners) {
+            const oldest = banners[banners.length - 1]
+            removeBanners((item) => item === oldest)
+          }
+          banners = [active, ...banners]
+          updateDisplayed()
           history.present(active, next.target)
           if (sources.get(active.kind)?.advance) remaining = duration
-          else timer = createAnnouncementTimer(duration, dismiss)
+          else timeBanner(active, next, duration)
         }
       }
     }
@@ -172,8 +261,10 @@ export function createNotifications<N extends Notice>(
       history.remember(active.kind, current.target)
       restored = false
     }
-    if (held || !visible) timer?.pause()
-    else timer?.resume()
+    for (const [item, { timer }] of timers) {
+      if (held || !visible || !displayed.includes(item)) timer.pause()
+      else timer.resume()
+    }
     history.flush()
     observer?.changed()
   }
@@ -194,7 +285,14 @@ export function createNotifications<N extends Notice>(
         target = blocked = undefined
       },
       restore() {
-        if (target && seen.has(target) && enabled && slot.ready?.id !== target) settle(target)
+        if (
+          target &&
+          seen.has(target) &&
+          enabled &&
+          slot.ready?.id !== target &&
+          !banners.some((item) => savedTarget(item, kind, target!))
+        )
+          settle(target)
       },
     }
     register(kind, slot)
@@ -250,6 +348,7 @@ export function createNotifications<N extends Notice>(
     function dismissTarget(id = active?.kind === kind ? current?.id : target) {
       if (id === undefined) return
       history.remember(kind, id)
+      removeSaved((item) => savedTarget(item, kind, id))
       if (target === id) {
         waiting = undefined
         clearTimeout(delay)
@@ -265,6 +364,7 @@ export function createNotifications<N extends Notice>(
       dismiss: (id?: T) => dismissTarget(id),
       reset() {
         slot.reset()
+        removeSaved((item) => item.kind === kind)
         if (active?.kind === kind) retire()
         resolve()
       },
@@ -285,6 +385,7 @@ export function createNotifications<N extends Notice>(
         enabled = value
         if (!value) {
           cancel()
+          removeSaved((item) => item.kind === kind)
           if (active?.kind === kind) retire()
         } else if (target && !seen.has(target)) settle(target)
         resolve()
@@ -297,6 +398,7 @@ export function createNotifications<N extends Notice>(
         if (blocked === value) return
         blocked = value
         if (value !== undefined) {
+          removeSaved((item) => savedTarget(item, kind, value))
           if (active?.kind === kind && current?.id === value) retire()
           if (slot.ready?.id === value) {
             slot.ready = undefined
@@ -350,8 +452,14 @@ export function createNotifications<N extends Notice>(
         last.options.delay === options.delay
       )
         return
+      const before = banners
+      if (options?.enabled === false) removeSaved((item) => item.kind === kind)
       const ready = slot.ready
       const group = options?.context ?? id
+      if (group && options)
+        removeSaved(
+          (item) => savedTarget(item, kind, group) && timers.get(item)?.variant !== options.variant
+        )
       if (last && group === last.group && options?.variant !== last.options.variant)
         skipped.add(group)
       if (
@@ -367,7 +475,7 @@ export function createNotifications<N extends Notice>(
           ? { id, options: { ...options }, group: options.context ?? id }
           : undefined
       queue()
-      if (pending !== !!queued || ready !== slot.ready) resolve()
+      if (pending !== !!queued || ready !== slot.ready || banners !== before) resolve()
     }
 
     const slot: Source<N> = {
@@ -401,6 +509,7 @@ export function createNotifications<N extends Notice>(
         slot.ready = {
           id,
           target: group,
+          variant: options.variant,
           describe: () => config.describe(id, options.variant),
           retire() {
             slot.ready = undefined
@@ -422,6 +531,7 @@ export function createNotifications<N extends Notice>(
       },
       reset() {
         if (active?.kind === kind) retire()
+        removeSaved((item) => item.kind === kind)
         slot.reset()
         history.forget(kind)
         resolve()
@@ -435,6 +545,8 @@ export function createNotifications<N extends Notice>(
       const slot = sources.get(kind)
       slot?.restore()
       history.forget(kind)
+      for (const [item, { target }] of timers)
+        if (item !== active && item.kind === kind) history.remember(kind, target)
       slot?.sync?.()
     }
     resolve()
@@ -444,9 +556,9 @@ export function createNotifications<N extends Notice>(
     const index = item ? history.remove(item) : -1
     if (item && index < 0) return index
     if (open && active && (!item || active.key === item.key)) retire()
+    removeSaved((other) => !item || item.key === other.key)
     if (!item) history.clear()
-    history.flush()
-    observer?.changed()
+    resolve()
     return index
   }
 
@@ -456,22 +568,19 @@ export function createNotifications<N extends Notice>(
     listen: () => history.listen(sync),
     batch,
     dismiss,
+    dismissBanner,
+    acceptBanner,
     restore,
     clear,
     accept() {
-      if (!active || !canShow()) return
-      const item = active
-      batch(() => {
-        dismiss()
-        onAccept?.(item)
-      })
+      if (banners.length) acceptBanner(banners[0])
     },
     advance(ms: number) {
       if (paused || covered()) return
       for (const advance of clocks) advance(ms)
     },
     hold(value: boolean) {
-      if (held === value || !active) return
+      if (held === value || !banners.length) return
       held = value
       resolve()
     },
@@ -482,6 +591,7 @@ export function createNotifications<N extends Notice>(
     },
     reset() {
       retire()
+      removeSaved(() => true)
       for (const slot of sources.values()) slot.reset()
       if (!persistence) history.reset()
       open = overlayOpen = suspended = false
@@ -500,6 +610,22 @@ export function createNotifications<N extends Notice>(
       if (value === overlayOpen) return
       overlayOpen = value
       resolve()
+    },
+    set visibleLimit(value: number) {
+      if (value === visibleLimit) return
+      if (!Number.isSafeInteger(value) || value < 1 || value > maxBanners)
+        throw new RangeError('Invalid visible limit')
+      visibleLimit = value
+      updateDisplayed()
+      resolve()
+    },
+    get banners(): readonly N[] {
+      observer?.read()
+      return suspended ? empty : displayed
+    },
+    get front() {
+      observer?.read()
+      return !paused && canShow() ? banners[0] : undefined
     },
     get active() {
       observer?.read()
@@ -521,7 +647,10 @@ export function createNotifications<N extends Notice>(
       observer?.read()
       let count = 0
       for (const targets of history.shown.values()) count += targets.size
-      if (active && current && history.shown.get(active.kind)?.has(current.target)) count--
+      for (const item of banners) {
+        const target = item === active ? current?.target : timers.get(item)?.target
+        if (target && history.shown.get(item.kind)?.has(target)) count--
+      }
       return count
     },
     get open() {
@@ -541,7 +670,10 @@ export function createNotifications<N extends Notice>(
     set suspended(value: boolean) {
       if (suspended === value) return
       suspended = value
-      if (value) held = false
+      if (value) {
+        held = false
+        removeSaved(() => true)
+      }
       resolve()
     },
   }

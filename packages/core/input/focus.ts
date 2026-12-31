@@ -121,8 +121,9 @@ export function createControllerFocus({
       return false
     }
     if (pad.pressed('back')) {
-      canvas.focus()
+      // Let Back act on the focused control before returning to the scene.
       back()
+      if (document.activeElement === active) canvas.focus()
       return true
     }
     const step = direction(pad)

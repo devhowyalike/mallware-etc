@@ -92,6 +92,21 @@ except the seconds returned by the optional controller grace callback.
 </div>
 ```
 
+- Set `maxBanners` to a positive integer to display multiple suggestions.
+  The default is one. Render `notices.banners` newest first, keyed by object identity so a restored item gets fresh swipe state.
+  Attach `notices.stack` to the container and `notices.stackRow` to each banner
+  with `tabindex="-1"`. Use `notices.row` for panel entries.
+  Set `notices.visibleLimit` between one and `maxBanners` to pause and
+  hide the oldest banners on short screens.
+  The container observes modal dialogs and holds the entire stack during
+  hover, touch or focus. Each row keeps its own remaining reading time.
+  An interrupted exploration countdown spends its remaining time as a saved
+  banner. Eviction leaves the history entry intact.
+- Use `notices.front` for shortcuts. It can be an older saved choice after
+  the live suggestion ends. `accept()` and `dismiss()` target that first row.
+  Individual buttons call `acceptBanner(item)` or `dismissBanner(item)`.
+  The second argument to `onAccept(item, saved)` indicates whether the
+  selection came from a displaced row. `active` still tracks the live source.
 - Drive `reach.update(id, allowGrace, deliberate)` on scene changes. Without
   grace use `art.update(id, deliberate)`. An approach matching `quick(id)`
   uses `approach` instead of the dwell or switch delay. Passing `undefined`
