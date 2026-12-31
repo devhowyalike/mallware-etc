@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/devhowyalike/mallware-etc/compare/0.12.0...0.13.0) (2026-12-31)
+
+
+### Features
+
+* **notifications:** support independently dismissible banner stacks ([b917321](https://github.com/devhowyalike/mallware-etc/commit/b917321afba7dd5d098c76239520f1b47404d4e1))
+
 ## [0.12.0](https://github.com/devhowyalike/mallware-etc/compare/0.11.0...0.12.0) (2026-12-31)
 
 
