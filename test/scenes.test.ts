@@ -224,3 +224,54 @@ test('an opening scene stays resident on welcome and rebuilds once after evictio
   await Promise.all([desk.section.prepare('1920'), desk.section.prepare('1980')])
   assert.equal(desk.getScene()?.id, 2)
 })
+
+test('the section limit protects active scenes and restricts preparation independently of downloads', () => {
+  const sections = museumSections()
+  const prepared: Room[] = []
+  let limit = 2
+  const queue = preparationQueue(
+    museum,
+    routes,
+    sections,
+    (id) => {
+      prepared.push(id)
+      return false
+    },
+    () => limit
+  )
+  assert.deepEqual(queue.select('lobby', '1920', 'garden'), ['garden', 'maps'])
+  queue.advance()
+  assert.deepEqual(prepared, ['garden'])
+  limit = 1
+  queue.arrived('maps')
+  queue.advance()
+  assert.deepEqual(queue.retained, ['library'])
+  assert.deepEqual(prepared, ['garden'])
+  limit = 0
+  assert.throws(() => queue.select('maps', '1920'), RangeError)
+})
+
+test('a cold section can offer independent work without bringing back its private cache', () => {
+  const sections = museumSections()
+  sections.library.preloadWhileReleased = true
+  const warmed: Room[] = []
+  const released: string[] = []
+  sections.library.release = () => released.push('library')
+  const queue = preparationQueue(
+    museum,
+    routes,
+    sections,
+    (room) => {
+      warmed.push(room)
+      return false
+    },
+    () => 1
+  )
+  queue.arrived('books')
+  queue.arrived('lobby')
+  queue.select('lobby', '1920', 'garden')
+  queue.advance()
+  assert.deepEqual(queue.retained, ['foyer'])
+  assert.deepEqual(released, ['library'])
+  assert.deepEqual(warmed, ['maps'])
+})

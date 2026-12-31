@@ -261,3 +261,109 @@ test('lazy sections share a build, retry failures and stop advertising loaded fi
   assert.equal(section.ready('b'), true)
   assert.deepEqual(section.jobs(), [])
 })
+
+test('a released gallery disposes a late build once and skips its layout', async () => {
+  const disposed: number[] = []
+  const applied: number[] = []
+  let version = 0
+  const gallery = lazySection(
+    () => [],
+    async () => ({ version: ++version }),
+    {
+      dispose(scene) {
+        disposed.push(scene.version)
+      },
+      apply(scene) {
+        applied.push(scene.version)
+      },
+    }
+  )
+  const first = gallery.section.prepare('winter')
+  gallery.section.release!()
+  gallery.section.release!()
+  await assert.rejects(first, { name: 'AbortError' })
+  assert.deepEqual(disposed, [1])
+  assert.deepEqual(applied, [])
+  assert.equal(gallery.getScene(), undefined)
+  assert.equal(gallery.section.ready('winter'), false)
+  await gallery.section.prepare('summer')
+  assert.deepEqual(applied, [2])
+})
+
+test('a new visit can reclaim a pending build before disposal', async () => {
+  let builds = 0
+  const gallery = lazySection(
+    () => [],
+    async () => ({ version: ++builds }),
+    {
+      dispose() {
+        assert.fail('still in use')
+      },
+    }
+  )
+  const first = gallery.load()
+  gallery.section.release!()
+  await gallery.section.prepare('summer')
+  assert.equal(await first, gallery.getScene())
+  assert.equal(builds, 1)
+})
+
+test('late disposal resets attached construction for another idle build', async () => {
+  const network = createNetwork()
+  const code = { key: 'exhibit', run: async () => 'gallery' }
+  let version = 0
+  const construction = sceneConstruction({
+    network,
+    code,
+    name: 'exhibit',
+    files: () => [],
+    decode: async () => ++version,
+    build: async (_, version) => ({ version }),
+  })
+  const { section, load } = lazySection(() => [code], construction.build, { dispose() {} })
+  const idle = construction.attach(section, load)
+  const first = section.prepare('winter')
+  section.release!()
+  await assert.rejects(first, { name: 'AbortError' })
+  await network.need(code.key, code.run)
+  assert.ok(idle())
+  assert.deepEqual(await load(), { version: 2 })
+})
+
+test('retiring a parked build drains it without requiring another idle frame', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const previous = globalThis.requestAnimationFrame
+  globalThis.requestAnimationFrame = () => {
+    throw Error('unexpected animation frame')
+  }
+  t.after(() => {
+    if (previous) globalThis.requestAnimationFrame = previous
+    else Reflect.deleteProperty(globalThis, 'requestAnimationFrame')
+  })
+  const network = createNetwork()
+  const code = { key: 'gallery', run: async () => ({}) }
+  await network.need(code.key, code.run)
+  const parked = Promise.withResolvers<void>()
+  const construction = sceneConstruction({
+    network,
+    code,
+    name: 'gallery',
+    files: () => [],
+    decode: async () => ({}),
+    build: async (_, scene, checkpoint) => {
+      now = 10
+      parked.resolve()
+      await checkpoint()
+      return scene
+    },
+  })
+  const { section, load, getScene } = lazySection(() => [], construction.build, { dispose() {} })
+  const idle = construction.attach(section, load)
+  assert.ok(idle())
+  const result = load()
+  await parked.promise
+  section.release!()
+  await assert.rejects(result, { name: 'AbortError' })
+  assert.equal(getScene(), undefined)
+})

@@ -16,6 +16,7 @@ export function stagedSection<Year extends string, Resources, Scene extends obje
   build,
   preview,
   release,
+  keepPreparedView = false,
 }: {
   network: Network
   job: Job<Resources>
@@ -25,6 +26,8 @@ export function stagedSection<Year extends string, Resources, Scene extends obje
   build(resources: Resources, checkpoint: () => Promise<void>): Promise<Scene>
   preview(scene: Scene, year: Year): ReturnType<typeof firstViewSteps>
   release?(scene: Scene): void
+  // Only for targets that the next draw recreates without preparation.
+  keepPreparedView?: boolean
 }) {
   const budget = constructionBudget()
   const view = stagedView(renderer, shadows)
@@ -57,7 +60,7 @@ export function stagedSection<Year extends string, Resources, Scene extends obje
     return view.worked()
   }
   section.release = () => {
-    view.clear()
+    if (!keepPreparedView || !view.complete) view.clear()
     const scene = getScene()
     if (scene) release?.(scene)
   }

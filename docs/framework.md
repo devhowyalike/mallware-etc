@@ -127,9 +127,36 @@ job and resolve after binding the result. Keep a fallback visible on failure.
 retry. Pending requests and successful results survive this call. Use a
 separate owner per mounted scene.
 
+## Section retention
+
+With routes enabled, the default queue keeps three sections and prepares
+up to two neighbors. Supply `retentionLimit(from, hasArrived)` to the
+walkthrough session or travel agent to choose a positive integer limit.
+For example, return 3 while `from === 'welcome' && !hasArrived` and 1
+elsewhere to warm the first visit and keep only the active section later.
+All opening sections count as active on Welcome, even above the limit.
+Nearby downloads can continue without preparing a retired scene.
+Set `section.preloadWhileReleased` only when preparation leaves all
+released resources untouched. For example, a section that retires a
+reflection target can still build meshes for a room without mirrors.
+
+Call `travel.arrived(id)` after placement, `travel.fail(id)` on failure and
+`travel.opening()` on return to Welcome. Cached trips also need placement.
+A failed trip keeps the previous selection. Inspect `travel.retainedSections`
+for the queue order. This tracks selected sections, not allocated bytes.
+Provide `section.release` to retire private targets, or `lazySection` with
+`dispose` for a rebuildable scene. Without either, assets stay available.
+
 ## Prepare a scene across frames
 
 Use `lazySection` to share one build between idle work and a visit.
+For independent scenes, pass `dispose(scene)` to release owned resources
+when the section leaves the retention queue. If a build finishes after
+release, its pending load rejects with `AbortError` and skips layout. A new
+load before completion reclaims the same build. Attached scene construction
+finishes parked work on timers without promoting it to a network visit.
+Custom builders must arrange to settle even if idle frames stop.
+
 For a builder that can pause between tasks, create a `constructionBudget()`
 and await `budget.checkpoint()` between tasks. Call the function returned
 by `idleConstruction(budget, resident, build)` on eligible idle frames.
@@ -144,6 +171,12 @@ preparation if the profile changes mid-load. For a live change, create
 construction steps, applies the layout and awaits first-view preparation.
 Check `pending` before drawing and call `cancel()` when navigation takes
 over. Pass the current-request predicate to asynchronous preparation.
+
+For a staged section that releases only targets recreated on the next
+draw, set `keepPreparedView: true`. The completed preview stays ready
+for its existing key. An interrupted preview always starts over, and
+changing the key still requires a fresh preview. Leave this option off
+when releasing uploaded assets or shader programs.
 
 ## Sound and diagnostics
 

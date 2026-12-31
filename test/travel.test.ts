@@ -414,3 +414,88 @@ test('a diagnostic snapshot reads readiness, detail and jobs once without starti
   })
   assert.deepEqual(reads.sort(), ['detail', 'jobs', 'ready'])
 })
+
+test('a visit retires cold sections only after placement and leaves download hints available', async () => {
+  const network = createNetwork({ connection: () => ({ downlink: 10 }) })
+  const sections = museumSections()
+  sections.foyer.opening = true
+  const released: string[] = []
+  const warmed: string[] = []
+  for (const [id, section] of Object.entries(sections)) {
+    section.release = () => released.push(id)
+    section.preload = () => {
+      warmed.push(id)
+      return false
+    }
+  }
+  const agent = travelAgent({
+    network,
+    routes,
+    sections,
+    retentionLimit: (_, visited) => (visited ? 1 : 2),
+  })
+  agent.idle('1920', 'welcome')
+  assert.deepEqual(warmed, ['library'])
+  assert.deepEqual(agent.retainedSections, ['foyer', 'library'])
+  await agent.plan('garden', '1920')!()
+  agent.idle('1920', 'garden')
+  assert.deepEqual(released, [])
+  agent.fail('garden')
+  assert.deepEqual(released, [])
+  const stale = agent.plan('maps', '1920')!
+  const visit = agent.plan('dome', '1950')!
+  await assert.rejects(stale, SupersededVisit)
+  await visit()
+  assert.deepEqual(released, [])
+  agent.arrived('dome')
+  assert.deepEqual(released, ['foyer', 'library'])
+  agent.consider('plan', ['books'], '1920', 'likely')
+  agent.idle('1950', 'dome')
+  assert.deepEqual(agent.retainedSections, ['tower'])
+  assert.deepEqual(warmed, ['library'])
+  agent.opening()
+  agent.idle('1920', 'welcome')
+  assert.deepEqual(released, ['foyer', 'library', 'tower'])
+  assert.deepEqual(agent.retainedSections, ['foyer'])
+  assert.deepEqual(warmed, ['library'])
+})
+
+test('direct arrivals and opening returns release even when idle work is disabled', () => {
+  const sections = museumSections()
+  const released: string[] = []
+  sections.foyer.opening = true
+  sections.foyer.release = () => released.push('foyer')
+  sections.tower.release = () => released.push('tower')
+  const agent = travelAgent({
+    sections,
+    routes,
+    network: createNetwork({ connection: () => ({ saveData: true }) }),
+    retentionLimit: () => 1,
+  })
+  agent.arrived('dome')
+  agent.arrived('dome')
+  agent.opening()
+  agent.opening()
+  assert.deepEqual(released, ['foyer', 'tower'])
+})
+
+test('a cached trip holds the current selection until placement', () => {
+  const sections = museumSections()
+  sections.foyer.opening = true
+  sections.library.ready = () => true
+  const agent = travelAgent({ sections, network: createNetwork(), routes, retentionLimit: () => 1 })
+  assert.equal(agent.plan('books', '1920'), undefined)
+  agent.idle('1920', 'books')
+  assert.deepEqual(agent.retainedSections, ['foyer'])
+  agent.arrived('books')
+  assert.deepEqual(agent.retainedSections, ['library'])
+})
+
+test('without a retention policy a cached plan preserves legacy idle work', () => {
+  const sections = museumSections()
+  sections.library.ready = () => true
+  sections.library.preload = () => true
+  const agent = travelAgent({ sections, network: createNetwork(), routes })
+  assert.equal(agent.plan('books', '1920'), undefined)
+  assert.ok(agent.idle('1920', 'lobby'))
+})
