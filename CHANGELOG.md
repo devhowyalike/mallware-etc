@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/devhowyalike/mallware-etc/compare/0.11.0...0.12.0) (2026-12-31)
+
+
+### Features
+
+* **scenes:** coordinate scene retention with idle preparation ([0f36a37](https://github.com/devhowyalike/mallware-etc/commit/0f36a373fea862e0aa14c817baa622c6e3379ad8))
+
 ## [0.11.0](https://github.com/devhowyalike/mallware-etc/compare/0.10.0...0.11.0) (2026-12-30)
 
 
