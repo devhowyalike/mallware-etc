@@ -142,8 +142,13 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     import { createWalkthroughSession, createNetwork, createAudioLoop, storedPreference, pointerControls, FrameLog, sceneLayout, sceneConstruction, sceneJobs, constructionBudget } from 'mallware-etc/core'
     import { instanceBatch, materialBatches, shaderPair, withShadowMap, rendererStats, ktx2Batch, setupFocus, DestinationSelector, mirrorPasses, solidFaces, traceRender } from 'mallware-etc/three'
     const notices = createNotifications<{kind:'tour' | 'art', key:string}>({
-      priority: ['art','tour'], duration: 500, resumeOnClose: true
+      priority: ['art','tour'], duration: 500, resumeOnClose: true, maxBanners: 3
     })
+    const stack: (node: HTMLElement) => () => void = notices.stack
+    const stackRow: (node: HTMLElement) => () => void = notices.stackRow
+    notices.visibleLimit = 2
+    if (notices.front) notices.acceptBanner(notices.front)
+    for (const item of notices.banners) notices.dismissBanner(item)
     timeAnnouncement(1000, () => notices.covered, () => {})
     const art = notices.source<'art','print'>('art', {dwell: 100, describe: key => ({kind:'art',key})})
     const reach = promptGrace(art, () => 1)

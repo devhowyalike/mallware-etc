@@ -45,21 +45,28 @@ export function createNotifications<N extends Notice>(options: NotificationOptio
     }
   }
 
-  function banner(node: HTMLElement) {
+  function bindBanners(node: HTMLElement, stack: boolean) {
     let hovered = node.matches(':hover') && matchMedia('(hover: hover)').matches
     let focused = node.contains(node.ownerDocument.activeElement)
     function sync() {
       notifications.hold(hovered || focused)
     }
+    if (stack) {
+      // The next offer can replace the last row without a pointer boundary event.
+      const banners = $derived(notifications.banners)
+      $effect(() => {
+        if (banners.length) sync()
+      })
+    }
     const cleanup = [
-      swipeNotification(node, true),
+      stack ? observe(node) : swipeNotification(node, true),
       on(node, 'pointerenter', (event) => {
-        if (event.pointerType === 'touch') return
+        if (!stack && event.pointerType === 'touch') return
         hovered = true
         sync()
       }),
       on(node, 'pointerleave', (event) => {
-        if (event.pointerType === 'touch') return
+        if (!stack && event.pointerType === 'touch') return
         hovered = false
         sync()
       }),
@@ -91,7 +98,9 @@ export function createNotifications<N extends Notice>(options: NotificationOptio
 
   return Object.assign(notifications, {
     observe,
-    banner,
+    banner: (node: HTMLElement) => bindBanners(node, false),
+    stack: (node: HTMLElement) => bindBanners(node, true),
+    stackRow: (node: HTMLElement) => swipeNotification(node, true),
     row: (node: HTMLElement) => swipeNotification(node),
     clearAndFocus,
   })

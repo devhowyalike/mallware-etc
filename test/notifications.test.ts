@@ -6,7 +6,12 @@ import { createNotifications } from '@/core/notifications.js'
 
 type Item = { kind: 'guide' | 'art' | 'tour'; key: string }
 
-function gallery(t: TestContext, accepted?: () => void, resumeOnClose = false) {
+function gallery(
+  t: TestContext,
+  accepted?: (saved: boolean) => void,
+  resumeOnClose = false,
+  maxBanners = 1
+) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let locked = false
   let checks = 0
@@ -15,11 +20,12 @@ function gallery(t: TestContext, accepted?: () => void, resumeOnClose = false) {
   const notices = createNotifications<Item>(
     {
       duration: 6000,
+      maxBanners,
       resumeOnClose,
       priority: ['guide', 'art', 'tour'],
-      onAccept(item) {
+      onAccept(item, saved) {
         chosen.push(item)
-        accepted?.()
+        accepted?.(saved)
       },
     },
     { read() {}, changed: () => changes++ }
@@ -69,6 +75,113 @@ function gallery(t: TestContext, accepted?: () => void, resumeOnClose = false) {
     stats: () => ({ checks, changes }),
   }
 }
+
+test('a stack preserves independent visible time across displacement, modals and holds', (t) => {
+  const { notices, visit, advance, art, guide, keys } = gallery(t, undefined, true, 3)
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const tick = (ms: number) => {
+    now += ms
+    t.mock.timers.tick(ms)
+  }
+  const rows = () => notices.banners.map((item) => item.key)
+  visit('print')
+  advance(8000)
+  advance(2000)
+  art.update('urn')
+  tick(200)
+  tick(900)
+  guide.update('catalog')
+  tick(100)
+  assert.deepEqual(rows(), ['catalog', 'urn', 'print-day'])
+  notices.pause(true)
+  tick(8000)
+  assert.equal(notices.front, undefined)
+  notices.hold(true)
+  notices.pause(false)
+  tick(7000)
+  assert.deepEqual(rows(), ['catalog', 'urn', 'print-day'])
+  notices.hold(false)
+  tick(2999)
+  assert.equal(rows().length, 3)
+  tick(1)
+  assert.deepEqual(rows(), ['catalog', 'urn'])
+  tick(2000)
+  assert.deepEqual(rows(), ['catalog'])
+  tick(1000)
+  assert.deepEqual(rows(), [])
+  assert.deepEqual(keys(), ['catalog', 'urn', 'print-day'])
+})
+
+test('a held saved banner keeps focus and defers new offers after the live one closes', (t) => {
+  const { notices, visit, advance, art, guide, chosen } = gallery(t, undefined, true, 3)
+  visit('print')
+  advance(8000)
+  art.update('urn')
+  t.mock.timers.tick(200)
+  notices.dismiss()
+  const saved = notices.front!
+  assert.equal(saved.key, 'print-day')
+  assert.equal(notices.active, undefined)
+  notices.hold(true)
+  guide.update('catalog')
+  t.mock.timers.tick(7000)
+  assert.equal(notices.front, saved)
+  notices.hold(false)
+  assert.equal(notices.front?.key, 'catalog')
+  notices.dismiss()
+  notices.accept()
+  assert.deepEqual(chosen, [saved])
+  assert.equal(notices.front, undefined)
+})
+
+test('stack limits, individual dismissal, clearing and reset release only the affected timers', (t) => {
+  const { notices, art, keys, stats } = gallery(t, undefined, true, 3)
+  for (const key of ['urn', 'vase', 'bowl', 'cup']) {
+    art.update(key)
+    t.mock.timers.tick(300)
+  }
+  const rows = () => notices.banners.map((item) => item.key)
+  assert.deepEqual(rows(), ['cup', 'bowl', 'vase'])
+  notices.dismissBanner(notices.banners[1])
+  assert.deepEqual(rows(), ['cup', 'vase'])
+  assert.deepEqual(keys(), ['cup', 'bowl', 'vase', 'urn'])
+  notices.open = true
+  notices.clear(notices.entries[2])
+  notices.open = false
+  assert.deepEqual(rows(), ['cup'])
+  notices.reset()
+  const before = stats()
+  t.mock.timers.tick(8000)
+  assert.deepEqual(stats(), before)
+  assert.deepEqual(rows(), [])
+})
+
+test('a saved action keeps its original destination and the panel can retire the whole stack', (t) => {
+  const accepted: boolean[] = []
+  const { notices, visit, advance, art, guide } = gallery(
+    t,
+    (saved) => accepted.push(saved),
+    false,
+    3
+  )
+  visit('print')
+  advance(8000)
+  art.update('urn')
+  t.mock.timers.tick(200)
+  notices.acceptBanner(notices.banners[1])
+  assert.equal(notices.front?.key, 'urn')
+  notices.accept()
+  assert.deepEqual(accepted, [true, false])
+  art.update('vase')
+  t.mock.timers.tick(200)
+  guide.update('catalog')
+  t.mock.timers.tick(100)
+  assert.equal(notices.banners.length, 2)
+  notices.open = true
+  notices.open = false
+  assert.deepEqual(notices.banners, [])
+})
 
 test('accept finishes navigation before promoting a held suggestion', (t) => {
   const { notices, guide, art, keys, key } = gallery(t, () => {
@@ -535,8 +648,9 @@ test('persistent history saves exposures once and resumes only durable state', (
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let data = '{'
   let writes = 0
-  function start() {
+  function start(maxBanners = 1) {
     const notices = createNotifications<Item>({
+      maxBanners,
       duration: 1000,
       priority: ['guide', 'tour'],
       persistence: {
@@ -631,8 +745,9 @@ function sharedGallery(t: TestContext) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let raw: string | null = null
   const listeners = new Set<() => void>()
-  function start() {
+  function start(maxBanners = 1) {
     const notices = createNotifications<Item>({
+      maxBanners,
       duration: 1000,
       priority: ['guide', 'tour'],
       resumeOnClose: true,
@@ -808,4 +923,79 @@ test('removing one row or all rows keeps proximity and shared invitations quiet 
   next.notices.dismiss()
   next.notices.advance(10)
   assert.equal(next.notices.active?.key, 'annex')
+})
+
+test('displaced banners follow their original target and context variant', (t) => {
+  const { notices, visit, advance, art, guide } = gallery(t, undefined, true, 3)
+  visit('print')
+  advance(8000)
+  art.update('urn')
+  t.mock.timers.tick(200)
+  guide.update('catalog')
+  t.mock.timers.tick(100)
+  assert.equal(notices.restorableCount, 0)
+  notices.restore()
+  assert.equal(notices.restorableCount, 0)
+  visit('vase', { variant: 'night' })
+  assert.deepEqual(
+    notices.banners.map((item) => item.key),
+    ['catalog', 'urn']
+  )
+  art.dismiss('urn')
+  assert.deepEqual(
+    notices.banners.map((item) => item.key),
+    ['catalog']
+  )
+  assert.equal(notices.restorableCount, 2)
+})
+
+test('a blocked destination retires even below another banner', (t) => {
+  const { notices, art, guide } = gallery(t, undefined, true, 3)
+  art.update('urn')
+  t.mock.timers.tick(200)
+  guide.update('catalog')
+  t.mock.timers.tick(100)
+  art.blocked = 'urn'
+  assert.deepEqual(
+    notices.banners.map((item) => item.key),
+    ['catalog']
+  )
+})
+
+test('rows outside the visible limit keep their reading time until promoted', (t) => {
+  const { notices, art, guide } = gallery(t, undefined, true, 3)
+  t.mock.method(performance, 'now', () => 0)
+  notices.visibleLimit = 1
+  art.update('urn')
+  t.mock.timers.tick(200)
+  guide.update('catalog')
+  t.mock.timers.tick(100)
+  assert.deepEqual(
+    notices.banners.map((item) => item.key),
+    ['catalog']
+  )
+  t.mock.timers.tick(6000)
+  assert.equal(notices.front?.key, 'urn')
+  t.mock.timers.tick(6000)
+  assert.equal(notices.front, undefined)
+})
+
+test('clearing another tab retires every row and cancels its timer', (t) => {
+  const { start, notify } = sharedGallery(t)
+  const a = start(3)
+  a.notices.listen()
+  a.tour()
+  a.notices.advance(10)
+  for (const id of ['east', 'west']) {
+    a.guide.update(id)
+    t.mock.timers.tick(10)
+  }
+  assert.equal(a.notices.banners.length, 3)
+  const b = start()
+  b.notices.open = true
+  b.notices.clear()
+  notify()
+  assert.deepEqual(a.notices.banners, [])
+  t.mock.timers.tick(2000)
+  assert.deepEqual(a.notices.entries, [])
 })

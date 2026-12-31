@@ -377,7 +377,9 @@ test('native dialog actions share dismissal, tab boundaries and controller selec
           },
         },
         () => {},
-        () => {}
+        () => {
+          order.push(`Back on ${document.activeElement?.textContent}`)
+        }
       )
       order.push(document.activeElement?.textContent)
     }
@@ -389,7 +391,7 @@ test('native dialog actions share dismissal, tab boundaries and controller selec
     wrapped: 'BUTTON',
     dismissed: 1,
     active: 'lobby',
-    order: ['Choose', 'Next', ''],
+    order: ['Choose', 'Next', 'Back on Next', ''],
   })
 })
 
