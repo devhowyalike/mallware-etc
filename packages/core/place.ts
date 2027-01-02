@@ -1,4 +1,12 @@
-export type Years<Y extends string> = readonly [Y, ...Y[]]
+export type Years<Y> = readonly [Y, ...Y[]]
+
+// Artwork and landmarks can outlast one layout. Name a year, list several
+// or leave the field out to cover every year.
+export type YearScope<Y> = Y | Years<Y>
+
+export function coversYear<Y extends string>(scope: YearScope<Y> | undefined, year: Y) {
+  return !scope || (typeof scope === 'string' ? scope === year : scope.includes(year))
+}
 
 export function createCalendar<const Y extends string>(
   years: Years<Y>,
