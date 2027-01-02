@@ -32,7 +32,7 @@ export { AdaptiveQuality, compressedTextureQuality, drawingRatio } from '@/three
 export { cachedFrustum, type DrawSection, trimDrawRange, trimInstanceTail } from '@/three/ranges.js'
 export { createRenderer } from '@/three/renderer.js'
 export { restrictMirror } from '@/three/restrict-mirror.js'
-export { stagedSection } from '@/three/section.js'
+export { type OtherYears, prepareOtherYears, stagedSection } from '@/three/section.js'
 export { frameBudget, type PreparationStep, runViewSlice, shadersPending } from '@/three/slice.js'
 export { rendererStats, type StatsReadouts } from '@/three/stats.js'
 export { DestinationSelector, type DestinationTarget, volumeBox } from '@/three/targeting.js'

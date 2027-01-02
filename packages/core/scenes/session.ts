@@ -89,7 +89,6 @@ export function createWalkthroughSession<
   }
   // Give the current scene first use of a still frame. During a reveal,
   // spend any spare time locally and leave neighboring scenes alone.
-  const reveal = (download: boolean) => idle?.prepare?.(download, true) ?? false
   function prepareIdle(year: Year, from: Origin<Id> | undefined, revealing = false) {
     const { network } = options
     if (
@@ -99,12 +98,11 @@ export function createWalkthroughSession<
       idle?.eligible?.() === false
     )
       return
-    if (idle?.prepare && from !== 'welcome') {
-      const download = network.allowed('idle')
-      if (revealing) return runIdleFrame(reveal, download, true)
-      if (idle.prepare(download, false)) return
-    }
-    if (!revealing && from !== undefined) travel.idle(year, from)
+    const download = network.allowed('idle')
+    const local = () => from !== 'welcome' && !!idle?.prepare?.(download, revealing)
+    if (revealing)
+      return runIdleFrame(() => local() || (!!from && travel.prepareYears(from)), undefined, true)
+    if (!local() && from !== undefined) travel.idle(year, from)
   }
 
   let lastYear: Year | undefined

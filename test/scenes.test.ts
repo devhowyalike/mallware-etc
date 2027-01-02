@@ -9,7 +9,14 @@ import {
   sceneBuilder,
   VisitTiming,
 } from '@/core'
-import { museum, museumSections, type Room, routes, type Year } from './museum.ts'
+import {
+  type MuseumSection,
+  museum,
+  museumSections,
+  type Room,
+  routes,
+  type Year,
+} from './museum.ts'
 
 test('timings exclude fades and asset work already finished when the cover became opaque', (t) => {
   let now = 0
@@ -96,6 +103,43 @@ test('idle work visits distinct local years in order and only the first can use 
     ['1980', false],
     ['1920', false],
   ])
+})
+
+test('a broken hook for other years stays in place and warns once per section', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {})
+  let calls = 0
+  class Hall {
+    jobs = () => []
+    ready = () => true
+    async prepare() {}
+    prepareYears(): boolean {
+      calls++
+      throw Error(`missing ${this.constructor.name}`)
+    }
+  }
+  const frozen: MuseumSection = Object.freeze({
+    ...museumSections().grounds,
+    prepareYears() {
+      throw Error('missing hedge')
+    },
+  })
+  const sections = { ...museumSections(), library: new Hall(), tower: new Hall(), grounds: frozen }
+  const builder = sceneBuilder(museum, sections)
+  function warnings() {
+    const before = warn.mock.callCount()
+    for (const id of ['maps', 'books', 'dome', 'garden', 'lobby'] as const)
+      assert.equal(builder.prepareYears(id), false)
+    return warn.mock.callCount() - before
+  }
+  assert.equal(warnings(), 3)
+  assert.equal(warnings(), 0)
+  assert.equal(calls, 6)
+  sections.library.prepareYears = () => {
+    throw Error('a different hook')
+  }
+  assert.equal(warnings(), 1)
+  sections.library.prepareYears = () => true
+  assert.ok(builder.prepareYears('maps'))
 })
 
 test('arrival joins a speculative build and rechecks the destination detail after construction', async () => {

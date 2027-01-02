@@ -1,16 +1,19 @@
 // Vite loads this fixture in Chrome using the same aliases and modules as
 // GET BUSY. Each walkthrough receives its own canvas and runtime state.
 import {
+  AmbientLight,
   DataTexture,
   Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   PerspectiveCamera,
+  PlaneGeometry,
   Scene,
   WebGLRenderer,
 } from 'three'
-import { createSpatial, definePlace } from '@/core'
+import { createSpatial, definePlace, lazySection } from '@/core'
 import { building } from '@/starter/building.ts'
-import { createWalkthrough, prepareMeshes } from '@/three'
+import { createWalkthrough, prepareMeshes, prepareOtherYears } from '@/three'
 
 function createCanvas() {
   const canvas = document.body.appendChild(document.createElement('canvas'))
@@ -40,6 +43,74 @@ export function textureSlices() {
   } finally {
     map.dispose()
     panel.material.dispose()
+    renderer.dispose()
+  }
+}
+
+// Count what a first switch still links, with and without the preparation,
+// then again after a lost context.
+export async function otherYears(prepared: boolean) {
+  const renderer = new WebGLRenderer()
+  const camera = new PerspectiveCamera()
+  const map = new DataTexture(new Uint8Array([32, 64, 128, 255]), 1, 1)
+  map.needsUpdate = true
+  const loader = lazySection(
+    () => [],
+    async () => {
+      const scene = new Scene()
+      const now = new Mesh(new PlaneGeometry(), new MeshBasicMaterial())
+      const before = new Mesh(new PlaneGeometry(), new MeshLambertMaterial({ map }))
+      for (const sign of [now, before]) sign.position.z = -5
+      before.visible = false
+      scene.add(new AmbientLight(), now, before)
+      return { scene, now, before }
+    }
+  )
+  const { scene, now, before } = await loader.load()
+  if (prepared)
+    prepareOtherYears(loader, {
+      renderer,
+      steps: () => prepareMeshes(renderer, scene, camera, [before]),
+    })
+  const gl = renderer.getContext()
+  const link = gl.linkProgram.bind(gl)
+  let links = 0
+  gl.linkProgram = (program) => {
+    links++
+    link(program)
+  }
+  async function idle() {
+    const start = links
+    for (let i = 0; i < 60; i++) {
+      loader.section.prepareYears?.()
+      await new Promise(requestAnimationFrame)
+    }
+    return links - start
+  }
+  function choose(previous: boolean) {
+    const start = links
+    now.visible = !previous
+    before.visible = previous
+    renderer.render(scene, camera)
+    return { links: links - start, triangles: renderer.info.render.triangles }
+  }
+  async function visit() {
+    return { arrival: choose(false), idle: await idle(), change: choose(true) }
+  }
+  try {
+    const first = await visit()
+    const extension = gl.getExtension('WEBGL_lose_context')!
+    const event = (name: string) =>
+      new Promise((resolve) => renderer.domElement.addEventListener(name, resolve, { once: true }))
+    const lost = event('webglcontextlost')
+    extension.loseContext()
+    await lost
+    const during = await idle()
+    const restored = event('webglcontextrestored')
+    extension.restoreContext()
+    await restored
+    return { first, during, second: await visit() }
+  } finally {
     renderer.dispose()
   }
 }

@@ -265,8 +265,15 @@ export function createTravel<
       for (const destination of destinations) suggest(destination, year, priority, reason)
     }
 
+    // Resident work for the section on screen needs no download permission.
+    function prepareYears(from: Origin<LocationId>) {
+      return !network.visiting && !placing && from !== 'welcome' && builder.prepareYears(from)
+    }
+
     function idle(year: Year, from: Origin<LocationId>) {
-      if (network.visiting || placing || !queue || !network.allowed('idle')) return false
+      if (network.visiting || placing) return false
+      if (!queue || !network.allowed('idle')) return prepareYears(from)
+      // Refresh the download hints even while the current section has work.
       const target = active.get('plan')?.destinations[0]
       const next = queue.select(from, year, target)
       if (next) {
@@ -277,7 +284,7 @@ export function createTravel<
             network.hint(job.key, job.run, 'idle', 'neighbors')
         }
       }
-      return queue.advance()
+      return prepareYears(from) || queue.advance()
     }
 
     // Retiring a walkthrough releases pending visits without dispatching
@@ -297,6 +304,7 @@ export function createTravel<
     return {
       dispose,
       idle,
+      prepareYears,
       entry: (id: LocationId, year: Year) => selection(id, year).entry(),
       plan,
       arrived,

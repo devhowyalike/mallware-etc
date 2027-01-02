@@ -271,6 +271,19 @@ give nearby sections a turn. During an arrival fade, call
 `session.idle(year, location, true)` to spend the bounded reveal allowance
 locally and leave nearby sections alone.
 
+Set `section.prepareYears()` to prepare the years that a section is not
+showing. The session calls it for the visitor's own section when
+`idle.prepare` returns false, before nearby sections get a turn. It follows
+the same return value and needs no download permission, so only use resident
+data. During a reveal it shares the allowance with `idle.prepare`, still
+without nearby sections. It never runs from `'welcome'`. Download hints for
+nearby sections refresh before it runs. An error warns once per section and
+leaves the frame to nearby sections. The hook stays and is called again, so
+it must decide when to retry. For Three.js, let
+[`prepareOtherYears`](three.md#prepare-the-other-years-here) supply it.
+An app that calls `travel.idle(year, location)` itself gets the same order
+and must check for movement and hidden pages first.
+
 Supply `approaching()` to identify likely destinations from the current
 pose. Call `session.approach(year, poseChanged, entering)` each walking
 frame. The session refreshes the suggestion on pose and year changes,

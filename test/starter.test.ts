@@ -521,6 +521,21 @@ test('stock Three.js spends upload slices only on new, changed or disposed textu
   assert.deepEqual(slices, { cold: 1, warm: 0, changed: 1, disposed: 1, reused: 0 })
 })
 
+test('a prepared year change links nothing in Chrome, including after a lost context', async (t) => {
+  const page = await developmentStarter(t)
+  const [cold, prepared] = await page.evaluate(async (path) => {
+    const example = (await import(path)) as typeof import('./starter-browser.ts')
+    return Promise.all([example.otherYears(false), example.otherYears(true)])
+  }, browserFixture)
+  const visit = (idle: number, change: number) => ({
+    arrival: { links: 1, triangles: 2 },
+    idle,
+    change: { links: change, triangles: 2 },
+  })
+  assert.deepEqual(cold, { first: visit(0, 1), during: 0, second: visit(0, 1) })
+  assert.deepEqual(prepared, { first: visit(1, 0), during: 0, second: visit(1, 0) })
+})
+
 test('one place can run on separate canvases, recover a failed year and retire during a visit', {
   timeout: 30000,
 }, async (t) => {

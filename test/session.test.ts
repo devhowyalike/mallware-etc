@@ -51,6 +51,127 @@ test('local idle work gets first choice and only still frames can prepare neighb
   assert.deepEqual(events, ['local false'])
 })
 
+test('still frames prepare the other years here after local work and before neighbors', (t) => {
+  t.mock.method(performance, 'now', () => 1)
+  const warn = t.mock.method(console, 'warn', () => {})
+  const connection = { saveData: false }
+  const network = createNetwork({ connection: () => connection })
+  const sections = museumSections()
+  const events: string[] = []
+  let moving = false
+  let held = false
+  let local = false
+  let years: 'work' | 'wait' | 'fail' = 'work'
+  sections.foyer.prepareYears = () => {
+    events.push('years')
+    if (years === 'fail') throw Error('missing statue')
+    return years === 'work'
+  }
+  sections.library.prepareYears = () => assert.fail('the visitor is in the lobby')
+  sections.library.preload = () => {
+    events.push('library')
+    return true
+  }
+  const session = createWalkthroughSession({
+    place: museum,
+    sections,
+    routes,
+    network,
+    hold: () => held,
+    frame() {},
+    idle: {
+      eligible: () => !moving,
+      prepare() {
+        events.push('local')
+        return local
+      },
+    },
+  })
+  function idle(from: 'lobby' | 'welcome' | undefined = 'lobby', revealing = false) {
+    session.idle('1920', from, revealing)
+    return events.splice(0)
+  }
+  assert.deepEqual(idle(), ['local', 'years'])
+  local = true
+  assert.deepEqual(idle(), ['local'])
+  local = false
+  assert.deepEqual(idle('welcome'), ['library'])
+  connection.saveData = true
+  assert.deepEqual(idle(), ['local', 'years'], 'resident work runs with Data Saver')
+  connection.saveData = false
+
+  moving = true
+  assert.deepEqual(idle(), [])
+  moving = false
+  held = true
+  assert.deepEqual(idle(), [])
+  held = false
+  network.beginVisit()
+  assert.deepEqual(idle(), [])
+  assert.equal(session.travel.idle('1920', 'lobby'), false)
+  network.endVisit()
+  const page = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { hidden: true } })
+  try {
+    assert.deepEqual(idle(), [])
+  } finally {
+    if (page) Object.defineProperty(globalThis, 'document', page)
+    else Reflect.deleteProperty(globalThis, 'document')
+  }
+
+  years = 'wait'
+  assert.deepEqual(idle(), ['local', 'years', 'library'])
+  years = 'fail'
+  for (let i = 0; i < 3; i++) assert.deepEqual(idle(), ['local', 'years', 'library'])
+  assert.equal(warn.mock.callCount(), 1)
+  session.dispose()
+})
+
+test('a reveal shares its slices between local work and the other years here', (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const network = createNetwork()
+  const sections = museumSections()
+  const events: string[] = []
+  const work = { local: 2, years: 2 }
+  sections.library.preload = () => assert.fail('neighbors wait for the controls')
+  const common = { place: museum, sections, routes, network, frame() {} }
+  const session = createWalkthroughSession({
+    ...common,
+    idle: {
+      prepare(_, revealing) {
+        assert.ok(revealing)
+        events.push('local')
+        return work.local-- > 0
+      },
+    },
+  })
+  function reveal(from: 'lobby' | 'welcome' = 'lobby', target = session) {
+    target.idle('1920', from, true)
+    return events.splice(0)
+  }
+  assert.deepEqual(reveal(), ['local', 'local', 'local'], 'a section without the hook')
+  sections.foyer.prepareYears = () => {
+    events.push('years')
+    now++
+    return work.years-- > 0
+  }
+  work.local = 1
+  assert.deepEqual(reveal(), ['local', 'local', 'years', 'local', 'years', 'local', 'years'])
+  work.years = Infinity
+  now = 0
+  assert.equal(reveal().filter((event) => event === 'years').length, 3, 'one shared allowance')
+  assert.deepEqual(reveal('welcome'), [])
+  network.beginVisit()
+  assert.deepEqual(reveal(), [])
+  network.endVisit()
+  // An app without local work still prepares the years here.
+  const plain = createWalkthroughSession(common)
+  assert.deepEqual(reveal('lobby', plain), ['years', 'years', 'years'])
+  plain.dispose()
+  session.dispose()
+})
+
 test('approach suggestions refresh on pose or year changes and withdraw during entry', (t) => {
   const network = createNetwork({ limits: { likely: 0, approach: 0, idle: 0 } })
   const sections = museumSections()

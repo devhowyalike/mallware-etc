@@ -111,15 +111,15 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     import {
       GraphicsStartupError, areaPreparation, cachedFrustum, compressedTextureQuality,
       createPageViewport, firstViewSteps, meshUploads, prepareFirstView, prepareMeshes,
-      resizeDrawingBuffer, stagedSection, stagedView, textureAssets, trimDrawRange,
+      prepareOtherYears, resizeDrawingBuffer, stagedSection, stagedView, textureAssets, trimDrawRange,
       trimInstanceTail, viewFrustum
     } from 'mallware-etc/three'
     import { GraphicsStartupError as StartupError } from 'mallware-etc/three/graphics-error'
     assert.equal(GraphicsStartupError, StartupError)
     for (const operation of [
       areaPreparation, compressedTextureQuality, createPageViewport, firstViewSteps,
-      meshUploads, prepareFirstView, prepareMeshes, resizeDrawingBuffer, stagedSection,
-      stagedView, textureAssets, trimDrawRange, trimInstanceTail
+      meshUploads, prepareFirstView, prepareMeshes, prepareOtherYears, resizeDrawingBuffer,
+      stagedSection, stagedView, textureAssets, trimDrawRange, trimInstanceTail
     ]) assert.equal(typeof operation, 'function')
     assert.ok(cachedFrustum(new PerspectiveCamera()) instanceof Frustum)
     assert.ok(viewFrustum(new PerspectiveCamera()) instanceof Frustum)
@@ -136,10 +136,10 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     entries.catalog.label
     // @ts-expect-error Optional action records retain their literal keys.
     entries.unknown
-    import { createWalkthrough, firstViewSteps, stagedSection } from 'mallware-etc/three'
-    import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
+    import { createWalkthrough, firstViewSteps, prepareMeshes, prepareOtherYears, stagedSection, type OtherYears } from 'mallware-etc/three'
+    import { Mesh, PerspectiveCamera, Scene, WebGLRenderer } from 'three'
     import { HistoryDialog, StatsPanel, Joystick, createNotifications, promptGrace, timeAnnouncement } from 'mallware-etc/svelte'
-    import { createWalkthroughSession, createNetwork, createAudioLoop, storedPreference, pointerControls, FrameLog, sceneLayout, sceneConstruction, sceneJobs, constructionBudget } from 'mallware-etc/core'
+    import { createWalkthroughSession, createNetwork, createAudioLoop, storedPreference, pointerControls, FrameLog, sceneLayout, lazySection, type Section, sceneConstruction, sceneJobs, constructionBudget } from 'mallware-etc/core'
     import { instanceBatch, materialBatches, shaderPair, withShadowMap, rendererStats, ktx2Batch, setupFocus, setupCloserLook, pickCloserLook, type CloserLook, DestinationSelector, mirrorPasses, solidFaces, traceRender } from 'mallware-etc/three'
     const notices = createNotifications<{kind:'tour' | 'art', key:string}>({
       priority: ['art','tour'], duration: 500, resumeOnClose: true, maxBanners: 3
@@ -197,6 +197,20 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     hall.prepareView('1975')
     // @ts-expect-error The preview only accepts the gallery's layouts.
     hall.prepareView('2000')
+    const years: OtherYears<Scene> = {
+      renderer, shadows: true, key: () => 'high',
+      *steps(scene) {
+        const sign = new Mesh()
+        yield
+        yield* prepareMeshes(renderer, scene, new PerspectiveCamera(), [sign])
+      }
+    }
+    prepareOtherYears(hall, years)
+    const cellar = lazySection<'hall', '1975' | '1999', { stairs: Scene }>(() => [], async () => ({ stairs: new Scene() }))
+    prepareOtherYears(cellar, { renderer, steps: ({ stairs }) => firstViewSteps(renderer, stairs, new PerspectiveCamera()) })
+    // @ts-expect-error The steps receive the section's own scene.
+    prepareOtherYears(cellar, years)
+    const hook: Section<'hall', '1975'>['prepareYears'] = () => false
     const session = createWalkthroughSession({
       place, network,
       sections: {main: hall.section},
