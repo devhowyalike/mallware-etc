@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1](https://github.com/devhowyalike/mallware-etc/compare/0.14.0...0.14.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **svelte:** let years share a picture in the year picker ([50f6519](https://github.com/devhowyalike/mallware-etc/commit/50f6519400fb1c409788d925d4588273988943cb))
+
 ## [0.14.0](https://github.com/devhowyalike/mallware-etc/compare/0.13.0...0.14.0) (2027-01-02)
 
 
