@@ -1,8 +1,10 @@
+import { coversYear, scopeYears, type YearScope } from '@/core/place.js'
+
 // Policies describe when a consumer needs an asset. Renderer adapters
 // handle visibility, binding and GPU preparation.
 export type AssetPolicy<Name extends string, Year extends string> = {
   name: Name
-  year?: Year
+  year?: YearScope<Year>
   idle: 'none' | 'download' | 'warm'
   arrival: 'await' | 'progressive'
   switch: 'await' | 'visible' | 'progressive'
@@ -21,10 +23,13 @@ export function assetPlan<
   type Asset = AssetPolicy<Name, Year>
   const background = new Map<Name, Year | undefined>()
   const byLocation = new Map<Id, Asset[]>()
-  // Location jobs precede shared floor jobs. Offer each owner once.
+  // Location jobs precede shared floor jobs. Offer each owner once, with the
+  // first year of a list.
   function offer(assets: readonly Asset[]) {
-    for (const { name, idle, year } of assets)
-      if (idle !== 'none' && !background.has(name)) background.set(name, year)
+    for (const { name, idle, year } of assets) {
+      const first = scopeYears(year)?.[0]
+      if (idle !== 'none' && !background.has(name)) background.set(name, first)
+    }
   }
   for (const id of Object.keys(locations) as Id[]) {
     const { floor, assets = [] } = locations[id]
@@ -35,7 +40,7 @@ export function assetPlan<
 
   function at(id: Id, selected: Year) {
     const year = localYear(id, selected)
-    return byLocation.get(id)!.filter((asset) => !asset.year || asset.year === year)
+    return byLocation.get(id)!.filter((asset) => coversYear(asset.year, year))
   }
 
   function required(
@@ -69,13 +74,14 @@ export function areaAssets<Name extends string, Year extends string>(
   assets: readonly AssetPolicy<Name, Year>[],
   year: Year
 ) {
-  const active: Name[] = []
-  const idle: Name[] = []
+  const active = new Set<Name>()
+  const idle = new Set<Name>()
   for (const asset of assets) {
-    if (!asset.year || asset.year === year) active.push(asset.name)
-    else if (asset.idle === 'warm') idle.push(asset.name)
+    if (coversYear(asset.year, year)) active.add(asset.name)
+    else if (asset.idle === 'warm') idle.add(asset.name)
   }
-  return { active: [...new Set(active)], idle: [...new Set(idle)] }
+  // A name can be declared more than once. Visible work takes priority.
+  return { active: [...active], idle: [...idle].filter((name) => !active.has(name)) }
 }
 
 // Visible demand and speculation can overlap. A failed optional asset stays

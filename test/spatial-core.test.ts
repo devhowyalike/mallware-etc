@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { createCalendar, definePlace } from '@/core/place.ts'
 import { lookAt, type Point } from '@/core/spatial/coordinates.ts'
 import { defineFloor, stairFlight } from '@/core/spatial/floors.ts'
-import { createSpatial, floorLocator } from '@/core/spatial/registry.ts'
+import { createSpatial, type Feature, floorLocator } from '@/core/spatial/registry.ts'
 import { getBusy, mainFloor, roomAt, spatial } from '@/starter/place.ts'
 
 test('GET BUSY resolves the room and the shared map independently', () => {
@@ -72,6 +72,77 @@ test('site callbacks receive local years and orientation, and features use their
   assert.equal(registry.resolve('sign', '1910')?.year, '1930')
   assert.equal(registry.resolve('sign', '1920'), undefined)
   assert.equal(registry.resolve('missing', '1910'), undefined)
+})
+
+test('a feature resolves in one year, each listed year or every year of its map', () => {
+  const calendar = createCalendar(['1910', '1920', '1930', '1940'], { '1910': ['1940'] })
+  type Year = (typeof calendar.years)[number]
+  const place = definePlace({
+    calendar,
+    start: 'pier',
+    locations: {
+      pier: {
+        label: 'Pier',
+        years: calendar.years,
+        section: 'shore',
+        floor: 'deck',
+        site: () => ({
+          map: 'shore' as const,
+          position: { x: 0, y: 0, z: 0 },
+          arrival: lookAt({ x: 0, y: 1, z: 2 }, { x: 0, y: 1, z: 0 }),
+        }),
+      },
+    },
+  })
+  const bounds = { kind: 'bounds', map: 'shore', volumes: [{ x: 1, y: 1, z: 1 }] } as const
+  const features = {
+    lamp: { ...bounds, year: ['1920', '1940'] },
+    flag: { ...bounds, year: '1930' },
+    rail: bounds,
+  } as const satisfies Record<string, Feature<'shore', Year>>
+  const registry = createSpatial(
+    place,
+    { shore: { years: ['1920', '1930', '1940'] } },
+    (id: keyof typeof features) => features[id]
+  )
+  const years = (id: keyof typeof features) =>
+    calendar.years.map((year) => registry.resolve(id, year)?.year)
+
+  // The map has no 1910 layout. The calendar sends it to 1940.
+  assert.deepEqual(years('lamp'), ['1940', '1920', undefined, '1940'])
+  assert.deepEqual(years('flag'), [undefined, undefined, '1930', undefined])
+  assert.deepEqual(years('rail'), ['1940', '1920', '1930', '1940'])
+  assert.deepEqual(registry.resolve('lamp', '1920'), { ...bounds, year: '1920' })
+
+  void (() => {
+    const lamp = registry.resolve('lamp', '1920')
+    if (!lamp) return
+    // The declared list must not survive in the resolved type.
+    const list: Extract<typeof lamp.year, readonly unknown[]>[] = []
+    list satisfies never[]
+    lamp.year satisfies Year
+    // A resolved feature still narrows by kind and serves as a declaration.
+    if (lamp.kind === 'bounds') lamp.volumes satisfies readonly object[]
+    lamp satisfies Feature<'shore', Year>
+  })
+  // @ts-expect-error An empty list would hide the feature in every year.
+  void ({ ...bounds, year: [] } satisfies Feature<'shore', Year>)
+  // @ts-expect-error Each listed year comes from the calendar.
+  void ({ ...bounds, year: ['1920', '1950'] } satisfies Feature<'shore', Year>)
+})
+
+test('a feature with an empty year name or list never counts as every year', () => {
+  const calendar = createCalendar(['', '2000'])
+  const bounds = { kind: 'bounds', map: 'shore', volumes: [] } as const
+  const empty = { ...bounds, year: [] } as unknown as Feature<'shore', '' | '2000'>
+  const registry = createSpatial(
+    { calendar, locations: {}, locationYear: (_: never, year: '' | '2000') => year },
+    { shore: { years: calendar.years } },
+    (id: 'unnamed' | 'empty') => (id === 'empty' ? empty : { ...bounds, year: '' as const })
+  )
+  assert.equal(registry.resolve('unnamed', '')?.year, '')
+  assert.equal(registry.resolve('unnamed', '2000'), undefined)
+  assert.throws(() => registry.resolve('empty', '2000'), /at least one year/)
 })
 
 test('room lookup uses the first matching zone within a floor and requires one fallback', () => {

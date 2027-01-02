@@ -1,4 +1,4 @@
-import type { createCalendar, Years } from '@/core/place.js'
+import { coversYear, type createCalendar, type YearScope, type Years } from '@/core/place.js'
 import type {
   Arrival,
   Bearing,
@@ -10,11 +10,11 @@ import type {
 } from '@/core/spatial/coordinates.js'
 
 export type Landmark<MapId> = { map: MapId; position: Point; arrival: Arrival }
-export type Feature<MapId, Year> = {
+type Shape<MapId> = {
   map: MapId
-  year?: Year
   position?: Point
 } & (Bearing | Facade | { kind: 'bounds'; volumes: readonly Volume[] })
+export type Feature<MapId, Year> = Shape<MapId> & { year?: YearScope<Year> }
 
 type MapDefinition<Year extends string> = {
   years: Years<Year>
@@ -68,10 +68,7 @@ export function createSpatial<
     selected: Year,
     portrait?: boolean
   ): ReturnType<Locations[K]['site']> & { year: Year; floor: Locations[K]['floor'] }
-  function resolve(
-    id: FeatureId,
-    selected: Year
-  ): (Feature<MapId, Year> & { year: Year }) | undefined
+  function resolve(id: FeatureId, selected: Year): (Shape<MapId> & { year: Year }) | undefined
   function resolve(id: Id | FeatureId, selected: Year, portrait = false) {
     if (isDestination(id)) {
       const year = place.locationYear(id, selected)
@@ -81,7 +78,7 @@ export function createSpatial<
     const feature = featureAt?.(id)
     if (!feature) return
     const year = mapYear(feature.map, selected)
-    if (feature.year !== undefined && feature.year !== year) return
+    if (!coversYear(feature.year, year)) return
     return { ...feature, year }
   }
 
