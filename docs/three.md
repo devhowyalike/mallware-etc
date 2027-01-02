@@ -126,6 +126,64 @@ After placement, call `prepareView(year)` to finish the preview. A release
 clears the preview and calls `release(scene)` while retaining the built
 scene. Use `getScene()` to read it without starting a download.
 
+### Prepare the other years here
+
+A section's preview covers the year on screen. Call `prepareOtherYears`
+once to spend still frames on the rest, so the first live year change
+draws without compiling their materials. It accepts the result of `lazySection`
+or `stagedSection` and sets `section.prepareYears`. Calling it again adds
+another pass. The newest runs first, and a hook the section already had
+runs last. Register each piece of work once.
+
+```ts
+import { prepareMeshes, prepareOtherYears } from 'mallware-etc/three'
+
+prepareOtherYears(loader, {
+  renderer,
+  shadows: true,
+  key: () => quality.assets,
+  *steps(scene) {
+    const fixtures = scene.buildHiddenFixtures()
+    yield
+    yield* prepareMeshes(renderer, scene.root, camera, fixtures)
+  },
+})
+```
+
+`steps` names the work. Build or collect the meshes that the visible year
+leaves out, without changing visibility or layout. Meshes can stay detached
+from the scene. Restore any borrowed state before each `yield`. Yield after
+each expensive construction task, since a single step cannot be interrupted.
+
+The [session](framework.md#spend-idle-frames-and-suggest-destinations) decides
+when a slice runs. The pass runs once. Leaving pauses it and a return
+resumes it. It never touches the section's own preview, so
+`keepPreparedView` and `preloadWhileReleased` keep their meaning. A finished
+pass only compares its scene, key and program list on later still frames.
+
+- **Change of assets:** a new value from `key()` drops unfinished work and
+  starts over. Include whatever replaces textures or materials, such as the
+  asset quality. Leave out the year and the camera. Values are compared with
+  `===` on every still frame, so return a stable string, number or object. A new object
+  each frame restarts the work forever and starves nearby sections. Without a
+  key, the pass runs once per scene.
+- **Rebuilt scene:** a new scene from `getScene()` also starts over.
+- **Lost context:** work stops, then starts over after the context returns.
+- **Failure:** the pass warns once and stops. A new scene, key or context
+  gets another attempt. Year changes still work and initialize what is missing.
+
+A change before the pass finishes draws normally. Standard Three.js still
+uploads buffers on the first draw. Supply `initGeometry` to upload them
+here too. Shadow depth programs still link on the first draw. For meshes
+seen in a reflection, add a second `prepareMeshes` call with its `mirror` option.
+`shadows` defaults to the renderer's setting when a pass starts. Match the
+setting that draws the section or the first change links other programs.
+
+For indoor areas with separate layouts, keep using `areaPreparation`. Add
+another year's resources to the plan's `idle` list.
+
+### Submit a known mesh list
+
 For a known mesh list, use `prepareMeshes(renderer, scene, camera, meshes)`
 as the iterator for an area or texture attachment. It compiles batches,
 then submits loaded maps and resolves new program uniforms. An extended

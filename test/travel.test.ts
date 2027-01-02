@@ -415,6 +415,44 @@ test('a diagnostic snapshot reads readiness, detail and jobs once without starti
   assert.deepEqual(reads.sort(), ['detail', 'jobs', 'ready'])
 })
 
+test('unfinished years here never delay hints, and need neither routes nor downloads', () => {
+  const connection = { saveData: false }
+  const network = createNetwork({
+    connection: () => connection,
+    limits: { likely: 0, approach: 0, idle: 0 },
+  })
+  const sections = museumSections()
+  let working = true
+  let warmed = 0
+  sections.foyer.prepareYears = () => working
+  sections.library.nearby = () => [{ key: 'books', run: async () => true }]
+  sections.library.preload = () => {
+    warmed++
+    return true
+  }
+  const travel = createTravel(museum)({ network, sections, routes })
+  assert.ok(travel.idle('1920', 'lobby'))
+  assert.deepEqual(network.queued(), [{ key: 'books', priority: 'idle' }])
+  assert.equal(warmed, 0)
+  working = false
+  assert.ok(travel.idle('1920', 'lobby'))
+  assert.equal(warmed, 1)
+  travel.dispose()
+
+  working = true
+  connection.saveData = true
+  const metered = createTravel(museum)({ network, sections, routes })
+  assert.ok(metered.idle('1920', 'lobby'))
+  assert.deepEqual(network.queued(), [])
+  working = false
+  assert.equal(metered.idle('1920', 'lobby'), false)
+  working = true
+  connection.saveData = false
+  assert.ok(createTravel(museum)({ network, sections }).idle('1920', 'lobby'))
+  assert.deepEqual(network.queued(), [])
+  assert.equal(warmed, 1)
+})
+
 test('a visit retires cold sections only after placement and leaves download hints available', async () => {
   const network = createNetwork({ connection: () => ({ downlink: 10 }) })
   const sections = museumSections()

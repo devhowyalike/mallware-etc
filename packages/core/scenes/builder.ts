@@ -17,6 +17,10 @@ export type Section<LocationId extends string, Year extends string> = {
   // Opt in only if preload cannot recreate anything freed by release.
   preloadWhileReleased?: boolean
   preload?(year: Year, gpu: boolean): boolean
+  // Take one idle slice while the visitor is here, for the years not on screen.
+  // Return false when finished or waiting so a neighbor can use the frame.
+  // The hook owns its retries. It is called again after an error.
+  prepareYears?(): boolean
   prepare(year: Year, current?: () => boolean): Promise<void>
   ready(year: Year): boolean
 }
@@ -48,6 +52,20 @@ export function sceneBuilder<
       // further work in this section to its normal, retryable visit path.
       delete section.preload
       console.warn('Unable to prepare a hidden scene', error)
+      return false
+    }
+  }
+
+  // The section may be frozen or share its hook, so leave it in place.
+  const warned = new WeakMap<object, unknown>()
+  function prepareYears(id: LocationId) {
+    const section = sections[sectionOf(id)]
+    try {
+      return section.prepareYears?.() ?? false
+    } catch (error) {
+      const hook = section.prepareYears
+      if (warned.get(section) !== hook) console.warn('Unable to prepare the other years', error)
+      warned.set(section, hook)
       return false
     }
   }
@@ -89,6 +107,7 @@ export function sceneBuilder<
 
   return {
     preload,
+    prepareYears,
     inspect,
     prepare,
     begin: (id: LocationId) => sections[sectionOf(id)].beginDecode?.(),
