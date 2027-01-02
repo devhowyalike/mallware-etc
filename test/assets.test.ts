@@ -103,6 +103,32 @@ test('an asset belongs to one year, each listed year or every year', () => {
   assert.deepEqual(areaAssets([clock, clock, ticker], '1960'), { active: [], idle: ['clock'] })
 })
 
+test('a name declared for several rooms is never both active and idle', () => {
+  const policy = { name: 'clock', arrival: 'await', switch: 'visible', idle: 'warm' } as const
+  const lobby = { ...policy, year: ['1900', '1930'] } as const
+  const attic = { ...policy, year: '2000' } as const
+  for (const assets of [
+    [lobby, attic],
+    [attic, lobby],
+  ]) {
+    assert.deepEqual(areaAssets(assets, '1930'), { active: ['clock'], idle: [] })
+    assert.deepEqual(areaAssets(assets, '2000'), { active: ['clock'], idle: [] })
+    assert.deepEqual(areaAssets<'clock', string>(assets, '1960'), { active: [], idle: ['clock'] })
+  }
+})
+
+test('an empty year list from unchecked data fails with a clear error', () => {
+  for (const idle of ['none', 'warm'] as const) {
+    const asset = { name: 'clock', arrival: 'await', switch: 'await', idle, year: [] }
+    const assets = [asset] as unknown as AssetPolicy<'clock', '1930'>[]
+    assert.throws(() => areaAssets(assets, '1930'), /at least one year/)
+    assert.throws(
+      () => assetPlan({ hall: { floor: 'main', assets } }, { main: [] }, (_, year) => year),
+      /at least one year/
+    )
+  }
+})
+
 test('a list of asset years names at least one known year', () => {
   type Policy = AssetPolicy<'clock', '1930' | '2000'>
   const policy = { name: 'clock', arrival: 'await', switch: 'await', idle: 'warm' } as const

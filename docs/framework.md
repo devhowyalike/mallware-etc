@@ -101,7 +101,9 @@ plan.at('gallery', '1975') // includes the mural because the gallery uses 1999
 
 The name identifies a resource owner. Set `year` to one year or to a list
 such as `['1975', '1999']` when several layouts share the asset. Omit it for
-all local layouts. An empty list is a type error.
+all local layouts. An empty list is a type error, and throws if unchecked
+data contains one. Code that reads `year` back from `plan.at` or
+`plan.required` receives the declared year or list.
 Use a distinct name for each independently decoded variant. The plan selects
 work without starting requests or changing scene state.
 
@@ -119,7 +121,7 @@ work without starting requests or changing scene state.
   still current after loading and before submitting the prepared view.
 - `plan.area('main', year)` includes the floor and its locations. It returns
   active names and idle names for other years marked `warm`. An asset is
-  active in every year it lists. Use
+  active in every year it lists, and an active name is never idle as well. Use
   `areaAssets(declarations, year)` for a single list. The
   [Three.js helpers](three.md) can bind and submit these textures during
   allowed idle frames without changing the visible layout.

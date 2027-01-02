@@ -4,7 +4,7 @@
 
 The [shared spatial registry](../packages/core/spatial/registry.ts) accepts a place, its maps and an optional feature lookup. A location's `site(year, portrait)` returns a physical position and a fresh arrival pose in a named map. It receives the destination's local year. A feature instead follows the years of the map where the visitor can see it.
 
-Give a feature a `year` when it exists in only some of those layouts. Use one year, or a list such as `['1975', '1999']` to keep the same landmark under one ID. Omit it for every year. `resolve(id, year)` returns the map's single local year, or `undefined` when the feature does not cover it. An empty list is a type error.
+Give a feature a `year` when it exists in only some of those layouts. Use one year, or a list such as `['1975', '1999']` to keep the same landmark under one ID. Omit it for every year. `resolve(id, year)` returns the map's single local year, or `undefined` when the feature does not cover it. An empty list is a type error, and throws if unchecked data contains one.
 
 [GET BUSY](../apps/starter/place.ts) uses a single map and the default X/Z projection. If several floors overlap, choose the floor first. `floorLocator` checks its `inside` rules in order, then uses the single default destination. Give each map a `project` function to convert coordinates to pins in the artwork.
 

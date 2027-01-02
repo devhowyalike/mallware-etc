@@ -131,6 +131,20 @@ test('a feature resolves in one year, each listed year or every year of its map'
   void ({ ...bounds, year: ['1920', '1950'] } satisfies Feature<'shore', Year>)
 })
 
+test('a feature with an empty year name or list never counts as every year', () => {
+  const calendar = createCalendar(['', '2000'])
+  const bounds = { kind: 'bounds', map: 'shore', volumes: [] } as const
+  const empty = { ...bounds, year: [] } as unknown as Feature<'shore', '' | '2000'>
+  const registry = createSpatial(
+    { calendar, locations: {}, locationYear: (_: never, year: '' | '2000') => year },
+    { shore: { years: calendar.years } },
+    (id: 'unnamed' | 'empty') => (id === 'empty' ? empty : { ...bounds, year: '' as const })
+  )
+  assert.equal(registry.resolve('unnamed', '')?.year, '')
+  assert.equal(registry.resolve('unnamed', '2000'), undefined)
+  assert.throws(() => registry.resolve('empty', '2000'), /at least one year/)
+})
+
 test('room lookup uses the first matching zone within a floor and requires one fallback', () => {
   const locations = {
     entry: { floor: 'lower', inside: 'default' },

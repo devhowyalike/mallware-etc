@@ -1,11 +1,20 @@
-export type Years<Y> = readonly [Y, ...Y[]]
+type NonEmpty<Y> = readonly [Y, ...Y[]]
+export type Years<Y extends string> = NonEmpty<Y>
 
 // Artwork and landmarks can outlast one layout. Name a year, list several
 // or leave the field out to cover every year.
-export type YearScope<Y> = Y | Years<Y>
+export type YearScope<Y> = Y | NonEmpty<Y>
+
+// The type rejects an empty list. Catch one from unchecked data as well.
+export function scopeYears<Y extends string>(scope: YearScope<Y> | undefined) {
+  if (scope === undefined) return
+  const years: readonly Y[] = typeof scope === 'string' ? [scope] : scope
+  if (!years.length) throw new Error('A year list needs at least one year')
+  return years
+}
 
 export function coversYear<Y extends string>(scope: YearScope<Y> | undefined, year: Y) {
-  return !scope || (typeof scope === 'string' ? scope === year : scope.includes(year))
+  return scopeYears(scope)?.includes(year) ?? true
 }
 
 export function createCalendar<const Y extends string>(
