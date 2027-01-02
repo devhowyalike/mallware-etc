@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/devhowyalike/mallware-etc/compare/0.15.0...0.16.0) (2027-01-02)
+
+
+### Features
+
+* **three:** prepare the other years of the current section ([64ff337](https://github.com/devhowyalike/mallware-etc/commit/64ff337fb091e98d056da740de6ace3919126168))
+
 ## [0.15.0](https://github.com/devhowyalike/mallware-etc/compare/0.14.1...0.15.0) (2027-01-02)
 
 
