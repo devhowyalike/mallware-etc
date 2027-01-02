@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/devhowyalike/mallware-etc/compare/0.13.0...0.14.0) (2027-01-02)
+
+
+### Features
+
+* **three:** share closer looks across pointer, keyboard and controller input ([50788d2](https://github.com/devhowyalike/mallware-etc/commit/50788d27a34fb25c9bd6923a5d6d00ef6270252c))
+
 ## [0.13.0](https://github.com/devhowyalike/mallware-etc/compare/0.12.0...0.13.0) (2026-12-31)
 
 
