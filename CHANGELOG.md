@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.0](https://github.com/devhowyalike/mallware-etc/compare/0.14.1...0.15.0) (2027-01-02)
+
+
+### Features
+
+* **core:** let assets and features cover several years ([491ca5b](https://github.com/devhowyalike/mallware-etc/commit/491ca5b7a8ed440063eb292fe8fb39a80a6be93f))
+
+
+### Bug Fixes
+
+* **core:** keep year scopes strict for names, lists and types ([5a3c024](https://github.com/devhowyalike/mallware-etc/commit/5a3c024074d1e66773db270bb7b0c80297cbbde7))
+
 ## [0.14.1](https://github.com/devhowyalike/mallware-etc/compare/0.14.0...0.14.1) (2027-01-02)
 
 
