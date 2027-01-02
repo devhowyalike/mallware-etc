@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BoxGeometry, Group, Mesh, PerspectiveCamera, Vector2, Vector3 } from 'three'
+import { BoxGeometry, Group, Mesh, PerspectiveCamera, PlaneGeometry, Vector2, Vector3 } from 'three'
 import {
   DestinationSelector,
+  pickCloserLook,
   pickIntersection,
   pickVisibleMesh,
+  setupCloserLook,
   setupFocus,
   volumeBox,
 } from '@/three'
@@ -104,4 +106,76 @@ test('inspection zoom fits narrow and wide artwork and holds without requesting 
     assert.ok(focus.advance(0.01, false, true))
     assert.equal(camera.zoom, 1)
   }
+})
+
+function print(width: number, z: number) {
+  const mesh = new Mesh(new PlaneGeometry(width, 1))
+  mesh.position.z = z
+  mesh.updateMatrixWorld()
+  return mesh
+}
+
+test('a closer look frames the nearest visible artwork in reach at its world size', () => {
+  const camera = new PerspectiveCamera()
+  const center = new Vector2()
+  const far = print(2, -6)
+  const near = print(0.5, 0)
+  // A frame can place, turn and scale its artwork.
+  const frame = new Group()
+  frame.add(near)
+  frame.position.set(0.1, 0, -3)
+  frame.rotation.z = Math.PI / 2
+  frame.scale.setScalar(2)
+  frame.updateMatrixWorld()
+  const look = pickCloserLook(camera, center, [far, undefined, near])!
+  assert.ok(Math.abs(look.width - 1) < 1e-6)
+  assert.ok(new Vector3().copy(look.center).distanceTo(frame.position) < 1e-6)
+  assert.deepEqual(pickCloserLook(camera, center, [near, far]), look)
+  frame.visible = false
+  assert.equal(pickCloserLook(camera, center, [far, near])?.width, 2)
+  assert.equal(pickCloserLook(camera, center, [far, near], 5), undefined)
+  assert.equal(pickCloserLook(camera, new Vector2(0.9, 0.9), [far]), undefined)
+})
+
+test('any input can open a closer look and the next one closes it before other actions', () => {
+  const camera = new PerspectiveCamera()
+  const focus = setupFocus({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, camera)
+  const artwork = print(0.4, -3)
+  const door = { opens: 'hall' }
+  let picks = 0
+  const closer = setupCloserLook(focus, (pointer) => {
+    picks++
+    return pointer.x ? door : pickCloserLook(camera, pointer, [artwork])
+  })
+  const center = new Vector2()
+  const aside = new Vector2(0.5, 0)
+  // Application targets pass through untouched, and nothing is open to close.
+  assert.equal(closer.targetAt(aside), door)
+  assert.equal(closer.activate(closer.targetAt(aside)), false)
+  assert.equal(closer.activate(undefined), false)
+  assert.equal(closer.dismiss(), false)
+  assert.ok(!focus.inspecting)
+
+  // Select the artwork, then select anywhere to return.
+  assert.ok(closer.activate(closer.targetAt(center)))
+  focus.advance(0.4, false)
+  assert.ok(focus.inspecting && camera.zoom > 1)
+  picks = 0
+  assert.ok(closer.activate(closer.targetAt(aside)))
+  assert.equal(picks, 0, 'the scene is not searched while zoomed in')
+  assert.ok(!focus.inspecting)
+  focus.advance(0.25, false)
+  assert.equal(camera.zoom, 1)
+
+  // A key or button closes it once, then resumes its usual action.
+  closer.activate(closer.targetAt(center))
+  assert.equal(closer.dismiss(), true)
+  assert.equal(closer.dismiss(), false)
+
+  // Walking away first leaves a stale exit with nothing to do.
+  closer.activate(closer.targetAt(center))
+  const stale = closer.targetAt(center)
+  focus.advance(0.1, true)
+  assert.ok(closer.activate(stale))
+  assert.ok(!focus.inspecting)
 })

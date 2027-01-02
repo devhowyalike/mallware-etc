@@ -214,6 +214,41 @@ inspection. When `advance(seconds, interrupted, reducedMotion)` returns
 true, apply `setCameraPose(camera, player)` and call
 `camera.updateProjectionMatrix()` for the new zoom.
 
+Use `setupCloserLook(focus, pick)` to give pointer, keyboard and controller
+input the same way in and out of an inspection. Your `pick` function returns
+a `CloserLook` with a world-space `center` and `width`, one of your own
+targets or nothing. `pickCloserLook` builds one from the nearest visible
+artwork in reach.
+
+```ts
+const focus = setupFocus(player, camera)
+const closer = setupCloserLook(
+  focus,
+  (pointer) => pickCloserLook(camera, pointer, posters, 4) ?? doorAt(pointer)
+)
+
+function activate(target: ReturnType<typeof closer.targetAt>) {
+  if (!closer.activate(target) && target === 'door') openDoor()
+}
+pointerControls(canvas, {
+  targetAt: (event) => closer.targetAt(toPointer(event)),
+  activate,
+  lockedAction: interact,
+  // look, walking and the other callbacks
+})
+
+// Bind the same function to a key and a controller button.
+function interact() {
+  if (!closer.dismiss()) activate(closer.targetAt(screenCenter))
+}
+```
+
+Call `dismiss()` before any other action on a key or button. It returns
+true when it closes an inspection, so bind it to Escape and Back as well.
+Keep button choices, prompts and the order of other actions in the
+application. Pass `focus.advance` an interruption when the visitor walks
+or looks away.
+
 ## Visibility and mirror targets
 
 `solidFaces` takes vertical faces along the positive X or Z axis. A face

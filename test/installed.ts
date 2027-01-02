@@ -140,7 +140,7 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
     import { HistoryDialog, StatsPanel, Joystick, createNotifications, promptGrace, timeAnnouncement } from 'mallware-etc/svelte'
     import { createWalkthroughSession, createNetwork, createAudioLoop, storedPreference, pointerControls, FrameLog, sceneLayout, sceneConstruction, sceneJobs, constructionBudget } from 'mallware-etc/core'
-    import { instanceBatch, materialBatches, shaderPair, withShadowMap, rendererStats, ktx2Batch, setupFocus, DestinationSelector, mirrorPasses, solidFaces, traceRender } from 'mallware-etc/three'
+    import { instanceBatch, materialBatches, shaderPair, withShadowMap, rendererStats, ktx2Batch, setupFocus, setupCloserLook, pickCloserLook, type CloserLook, DestinationSelector, mirrorPasses, solidFaces, traceRender } from 'mallware-etc/three'
     const notices = createNotifications<{kind:'tour' | 'art', key:string}>({
       priority: ['art','tour'], duration: 500, resumeOnClose: true, maxBanners: 3
     })
@@ -163,6 +163,15 @@ test('the npm package supports core-only, Three.js and server-rendered Svelte co
     tour.visit('room', {variant:'morning', delay:100})
     tour.visit()
     notices.reset()
+    const viewer = new PerspectiveCamera()
+    const closer = setupCloserLook(
+      setupFocus({x: 0, y: 0, z: 0, yaw: 0, pitch: 0}, viewer),
+      (pointer): 'door' | CloserLook | undefined => pickCloserLook(viewer, pointer, [], 4) ?? 'door'
+    )
+    const opened: boolean = closer.activate('door')
+    const closed: boolean = closer.dismiss()
+    // @ts-expect-error Only declared targets can be activated.
+    closer.activate('window')
     declare const controls: ReturnType<typeof pointerControls>
     controls.clearHover()
     const held: boolean = controls.dragging
