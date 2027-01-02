@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createNotifications, Joystick, promptGrace, StatsPanel } from '@/svelte'
+  import { createNotifications, Joystick, promptGrace, StatsPanel, YearPicker } from '@/svelte'
 
   let canvas = $state<HTMLCanvasElement>()
   let options: HTMLDialogElement
@@ -15,6 +15,21 @@
   })
   const reach = promptGrace(art, (id) => id === 'print' ? 0.25 : undefined)
   let panel: HTMLDialogElement
+  const picture = (fill: string) =>
+    `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"><rect fill="${fill}"/></svg>`
+  const preview = (year: string, fill: string) => ({
+    year, image: picture(fill), caption: fill, description: `${fill} in ${year}`
+  })
+  const rooms = {
+    atrium: [preview('1980', 'red'), preview('1990', 'blue'), preview('2000', 'blue')],
+    arcade: [preview('1980', 'green'), preview('2000', 'blue')],
+  }
+  let room = $state<keyof typeof rooms>('atrium')
+  let year = $state('1980')
+  const view = $derived({
+    choices: rooms[room],
+    current: rooms[room].find((choice) => choice.year === year)!,
+  })
 </script>
 
 <main {@attach notices.observe}>
@@ -37,6 +52,8 @@
   {/if}
   <Joystick id="stick" label="Walk" radius={40} bind:stick />
   <output id="movement" data-active={stick.pointer !== null}>{stick.x},{stick.y}</output>
+  <button onclick={() => room = 'arcade'}>Arcade</button>
+  <YearPicker dialog="rooms" {view} choose={(choice) => year = choice} />
 </main>
 <dialog bind:this={panel} onclose={() => notices.open = false}>
   <button class="close" onclick={() => panel.close()}>Done</button>

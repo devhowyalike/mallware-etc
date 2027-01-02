@@ -17,8 +17,8 @@
     <h3 id={heading}>{title ?? (immediate ? 'Choose a Year to Visit' : 'Choose a year')}</h3>
   </div>
   <div class="eras" role="group" aria-labelledby={heading}>
-    <!-- Locations share years. Keep previews keyed by image when switching destinations. -->
-    {#each choices as { year, image, caption } (image)}
+    <!-- Locations share years, and years can share a picture. Key each preview by both. -->
+    {#each choices as { year, image, caption } (year + image)}
       <button data-year={year} class={{ chosen: immediate && selected === year }} aria-pressed={immediate ? undefined : current.year === year} onclick={() => choose(year)}>
         <img alt="" width="246" height="110" decoding="async" src={image} />
         <strong>{year}</strong>

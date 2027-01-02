@@ -271,6 +271,26 @@ test('a bound joystick tracks touch outside its radius and resets on release or 
   }
 })
 
+test('years can share a picture and changing rooms replaces the cards whose picture differs', async (t) => {
+  const { page, click } = await controls(t)
+  const cards = page.locator('.year-picker [data-year]')
+  const years = () => cards.evaluateAll((all) => all.map((card) => card.getAttribute('data-year')))
+  assert.deepEqual(await years(), ['1980', '1990', '2000'])
+  await page.locator('[data-year="2000"]').click()
+  assert.equal(await page.locator('.year-description').innerText(), 'blue in 2000')
+  assert.deepEqual(
+    await cards.evaluateAll((all) => all.map((card) => card.getAttribute('aria-pressed'))),
+    ['false', 'false', 'true']
+  )
+  const before = await cards.elementHandles()
+  await click('Arcade')
+  assert.deepEqual(await years(), ['1980', '2000'])
+  // A reused image element would keep showing the old room until the new picture decodes.
+  const connected = (index: number) => before[index].evaluate((card) => card.isConnected)
+  assert.equal(await connected(0), false)
+  assert.equal(await connected(2), true)
+})
+
 test('stats follow the active dialog, restore focus and persist layout choices', async (t) => {
   const { page, click } = await controls(t)
   const picker = page.locator('#stats-light')
