@@ -103,3 +103,69 @@ export function setupFocus(player: Arrival, camera: PerspectiveCamera) {
     },
   }
 }
+
+export type Focus = ReturnType<typeof setupFocus>
+// The point to frame and the width to fit, both in world space.
+export type CloserLook = { center: Vector3Like; width: number }
+const exit = 'exitCloserLook'
+
+// Find the nearest visible artwork in reach. Its local X axis runs along the width.
+export function pickCloserLook(
+  camera: PerspectiveCamera,
+  pointer: Vector2,
+  artwork: readonly (Mesh | undefined)[],
+  maxDistance = Infinity
+): CloserLook | undefined {
+  let nearest: Mesh | undefined
+  let reach = maxDistance
+  for (const mesh of artwork) {
+    const hit = mesh && pickIntersection(camera, pointer, mesh, reach, false)
+    if (!hit) continue
+    nearest = mesh
+    reach = hit.distance
+  }
+  if (!nearest) return
+  const { geometry, matrixWorld } = nearest
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  const bounds = geometry.boundingBox!
+  return {
+    center: bounds.getCenter(new Vector3()).applyMatrix4(matrixWorld),
+    width:
+      (bounds.max.x - bounds.min.x) * new Vector3().setFromMatrixColumn(matrixWorld, 0).length(),
+  }
+}
+
+function isCloserLook(target: unknown): target is CloserLook {
+  return typeof target === 'object' && target !== null && 'center' in target && 'width' in target
+}
+
+// Give every input the same way in and out of a closer look. The application
+// picks targets, which can include its own, and orders its other actions.
+export function setupCloserLook<Target>(
+  focus: Pick<Focus, 'focusOn' | 'inspecting'>,
+  pick: (pointer: Vector2) => Target | CloserLook | undefined
+) {
+  // Call this before any other action on a key or button.
+  function dismiss() {
+    if (!focus.inspecting) return false
+    focus.focusOn()
+    return true
+  }
+  return {
+    dismiss,
+    // While zoomed in, the next selection anywhere returns to the full view.
+    targetAt(pointer: Vector2) {
+      return focus.inspecting ? exit : pick(pointer)
+    },
+    // Returns false for an empty selection or one of the application's own targets.
+    activate(target: Target | CloserLook | typeof exit | undefined) {
+      if (target === exit) {
+        dismiss()
+        return true
+      }
+      if (!isCloserLook(target)) return false
+      focus.focusOn(target.center, target.width)
+      return true
+    },
+  }
+}

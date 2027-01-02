@@ -1,7 +1,15 @@
 export { type AreaPlan, type AreaResource, areaPreparation } from '@/three/area.js'
 export { instanceBatch, materialBatches, shaderPair } from '@/three/batches.js'
 export { fitWidth, setCameraPose } from '@/three/camera.js'
-export { pickIntersection, pickVisibleMesh, setupFocus } from '@/three/focus.js'
+export {
+  type CloserLook,
+  type Focus,
+  pickCloserLook,
+  pickIntersection,
+  pickVisibleMesh,
+  setupCloserLook,
+  setupFocus,
+} from '@/three/focus.js'
 export {
   type FirstView,
   firstViewSteps,
